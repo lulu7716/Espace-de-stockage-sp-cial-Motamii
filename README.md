@@ -10,6 +10,8 @@ Motamii propose deux espaces distincts : un stockage local IndexedDB sur l'appar
 
 **Guide de mise en route :** [GUIDE_CONFIGURATION_SUPABASE.md](./GUIDE_CONFIGURATION_SUPABASE.md) — création du projet, installation du SQL, réglages du compte et tests à deux comptes. À suivre avec un parent avant d'utiliser le cloud.
 
+**Architecture de stockage prévue :** [GUIDE_CONFIGURATION_CLOUDFLARE_R2.md](./GUIDE_CONFIGURATION_CLOUDFLARE_R2.md) — Cloudflare Pages pour le site, Cloudflare R2 privé pour les fichiers et Supabase pour les comptes et les métadonnées. Le Worker est préparé, mais le raccordement complet et le déploiement ne sont pas encore terminés.
+
 ## Préparation du stockage cloud avec Supabase
 
 Le fichier [SUPABASE_SETUP.sql](./SUPABASE_SETUP.sql) prépare :
