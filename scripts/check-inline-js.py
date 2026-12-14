@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 
 html = Path("index.html").read_text(encoding="utf-8")
-scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", html, flags=re.IGNORECASE | re.DOTALL)
+scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.IGNORECASE | re.DOTALL)
 checked = 0
 
 for number, source in enumerate(scripts, start=1):
