@@ -284,7 +284,6 @@ function renderCloudFolders(){
       if(suppressSelect){suppressSelect=false;return;}
       openedCloudFolder=folder;
       $("cloudFileArea").value=folder.area;$("cloudNoteArea").value=folder.area;
-      $("cloudFileFolder").value=folder.name;$("cloudNoteFolder").value=folder.name;
       renderCloudFolders();renderCloudItems();
       $("cloudOpenedFolderView").scrollIntoView({behavior:"smooth",block:"nearest"});
       say("Dossier « "+folder.name+" » ouvert.");
@@ -546,7 +545,6 @@ $("cloudCreateFolder").addEventListener("click",async()=>{
   const button=$("cloudCreateFolder");button.disabled=true;
   try{
     const folder=await createCloudFolder({name:clean,area});
-    $("cloudFileFolder").value=folder.name;$("cloudNoteFolder").value=folder.name;
     $("cloudNoteArea").value=area;
     say("Dossier « "+folder.name+" » créé dans "+(area==="ideas"?"Espace Idées":"Fichiers de jeux")+".");
     await refresh();
@@ -605,7 +603,6 @@ $("cloudFileForm").addEventListener("submit",async e=>{
       }
     } else {
       $("cloudFile").value="";
-      $("cloudFileFolder").value="Général";
     }
     updateCloudFileSummary();
     if(stopCloudUploadRequested) say("Envoi arrêté après le fichier en cours. "+completed+" fichier(s) envoyé(s) ; les fichiers restants sont conservés dans la sélection.");
