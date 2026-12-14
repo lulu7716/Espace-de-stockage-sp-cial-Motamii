@@ -116,8 +116,8 @@ export default {
         const upload = env.MOTAMII_BUCKET.resumeMultipartUpload(key, uploadId);
         if (request.method === "PUT" && action === "part") {
           const length = Number(request.headers.get("content-length") || 0);
-          if (!request.body || !length || length > PART_SIZE || (partNumber < MAX_PARTS && length < PART_SIZE)) {
-            throw new HttpError("Taille de partie invalide. Les parties intermédiaires doivent faire 8 Mio.");
+          if (!request.body || !length || length > PART_SIZE) {
+            throw new HttpError("Taille de partie invalide : maximum 8 Mio par envoi.");
           }
           const bytes = await request.arrayBuffer();
           if (bytes.byteLength !== length) throw new HttpError("Partie reçue incomplète.", 400);
@@ -129,9 +129,9 @@ export default {
           if (!Array.isArray(body.parts) || !body.parts.length || body.parts.length > MAX_PARTS) {
             throw new HttpError("Liste de parties invalide.");
           }
-          const parts = body.parts.map(p => ({ partNumber: Number(p.partNumber), etag: String(p.etag || "") }));
-          if (parts.some((p, i) => !Number.isInteger(p.partNumber) || p.partNumber !== i + 1 || !p.etag || p.etag.length > 200)) {
-            throw new HttpError("Les parties doivent être complètes et dans l'ordre.");
+          const parts = body.parts.map(p => ({ partNumber: Number(p.partNumber), etag: String(p.etag || ""), size: Number(p.size) }));
+          if (parts.some((p, i) => !Number.isInteger(p.partNumber) || p.partNumber !== i + 1 || !p.etag || p.etag.length > 200 || !Number.isInteger(p.size) || p.size < 1 || p.size > PART_SIZE || (i < body.parts.length - 1 && p.size < 5 * 1024 * 1024))) {
+            throw new HttpError("Les parties doivent être complètes et respecter la taille minimale R2 de 5 Mio, sauf la dernière.");
           }
           const object = await upload.complete(parts);
           return reply({ ok: true, key, etag: object.httpEtag }, 200, origin);
