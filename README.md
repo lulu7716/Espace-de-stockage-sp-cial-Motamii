@@ -63,7 +63,7 @@ La page de compte est reliée à l'authentification utilisée par l'espace cloud
 
 ## Hébergement
 
-L'hébergement retenu pour la version cloud est **Cloudflare Pages**, avec le dépôt GitHub comme source. Le site n'est pas encore déployé : la publication attendra l'accord explicite du propriétaire du projet et la configuration des comptes avec un adulte. Supabase conserve l'authentification et les métadonnées ; Cloudflare R2 est prévu pour les fichiers. Les offres gratuites ont des quotas et des conditions susceptibles d'évoluer : aucun stockage illimité ni gratuit à vie n'est promis.
+L'hébergement envisagé est **Cloudflare Pages** (adresse gratuite en `pages.dev`), avec le dépôt GitHub comme source. Le site n'est pas encore déployé : la publication attendra l'accord explicite du propriétaire du projet et la configuration avec un adulte. Dans la version sans paiement, Supabase Free gère les comptes, les métadonnées et les fichiers via son bucket privé ; **R2 reste désactivé**. N'ajoute aucun moyen de paiement et ne passe à aucune offre payante. Les quotas gratuits peuvent évoluer et ne garantissent ni stockage illimité ni gratuité à vie.
 
 
 ## Couche de stockage cloud
