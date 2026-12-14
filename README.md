@@ -149,3 +149,7 @@ Le bouton **Créer une sauvegarde complète ZIP** prépare une archive qui conti
 ### Restaurer une sauvegarde ZIP
 
 Dans **Protéger mes données**, sélectionne une archive créée par Motamii puis utilise **Vérifier et restaurer cette sauvegarde**. Motamii vérifie le format et l'identifiant du compte d'origine, puis ajoute les notes et les fichiers à ce compte sans supprimer les éléments déjà présents. Les éléments restaurés portent la mention « (restauré) » pour les distinguer. Les fichiers manquants, altérés ou refusés par les limites du stockage sont signalés comme échecs ; une restauration partielle ne doit pas être considérée comme complète. Garde toujours le ZIP original jusqu'à avoir vérifié les éléments restaurés. Cette fonction doit encore être testée dans un navigateur avec un projet Supabase réel.
+
+### Limites et gros fichiers
+
+L'envoi cloud utilise l'envoi standard jusqu'à 6 Mio, puis un transfert TUS reprenable par morceaux. Le formulaire avertit avant l'envoi des fichiers dépassant 50 Mo : c'est la limite habituelle par fichier du forfait gratuit Supabase, mais la limite réelle dépend de l'offre et des réglages du projet. L'avertissement n'empêche pas un utilisateur dont le projet autorise davantage de continuer. Les quotas totaux de stockage et de trafic restent distincts de la taille maximale par fichier ; Motamii ne promet donc pas un espace illimité. Une erreur de quota ou de taille renvoyée par Supabase est affichée et les fichiers en échec restent sélectionnés lorsque le navigateur le permet.
