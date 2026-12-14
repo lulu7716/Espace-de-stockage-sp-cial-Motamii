@@ -39,7 +39,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
     <form id="cloudFileForm" class="stat" style="padding:14px">
       <strong>Ajouter un fichier</strong>
       <label for="cloudFileArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudFileArea" class="filter" style="width:100%"><option value="games">Fichiers de jeux</option><option value="ideas">Espace Idées</option></select><label for="cloudFileCategory">Catégorie</label><select id="cloudFileCategory" class="filter"><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><label for="cloudFile" style="display:block;margin:10px 0 5px">Photo ou fichier</label>
-      <input id="cloudFile" type="file" multiple required style="max-width:100%"><div id="cloudFileSummary" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:6px">Les fichiers sont envoyés un par un pour limiter la charge. Les fichiers de plus de 6 Mo utilisent un envoi par morceaux avec reprise si la connexion coupe. Sur le forfait gratuit Supabase, la limite habituelle est de 50 Mo par fichier ; vérifie les limites de ton projet avant les gros envois. Motamii ne possède pas encore d’antivirus : n’ajoute et n’ouvre que des fichiers provenant de personnes de confiance. Les aperçus sont réservés aux images classiques ; les autres formats doivent être téléchargés puis vérifiés avec la protection de ton appareil.</div><div id="cloudUploadProgress" class="meta" role="status" aria-live="polite" style="margin-top:8px"></div>
+      <input id="cloudFile" type="file" multiple required style="max-width:100%"><div id="cloudFileSummary" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:6px">Les fichiers sont envoyés un par un pour limiter la charge. Les fichiers de plus de 6 Mo utilisent un envoi par morceaux avec reprise si la connexion coupe. Pour éviter les envois qui risquent d'être facturés, Motamii bloque les fichiers cloud de plus de 50 Mio. Les fichiers plus gros peuvent rester dans ton stockage local si ton appareil le permet. Motamii ne possède pas encore d’antivirus : n’ajoute et n’ouvre que des fichiers provenant de personnes de confiance. Les aperçus sont réservés aux images classiques ; les autres formats doivent être téléchargés puis vérifiés avec la protection de ton appareil.</div><div id="cloudUploadProgress" class="meta" role="status" aria-live="polite" style="margin-top:8px"></div>
       <label for="cloudFileFolder" style="display:block;margin:10px 0 5px">Dossier</label>
       <input id="cloudFileFolder" maxlength="40" value="Général" style="width:100%">
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="primary small" type="submit">Envoyer dans le cloud</button><button class="secondary small" id="cloudUploadStop" type="button" disabled>Arrêter après le fichier en cours</button></div>
@@ -443,11 +443,17 @@ $("cloudFileForm").addEventListener("submit",async e=>{
   e.preventDefault();const files=Array.from($("cloudFile").files||[]);if(!files.length)return;
   const button=e.submitter;
   const stopButton=$("cloudUploadStop");
+  const largeForFree=files.filter(file=>file.size>50*1024*1024);
+  if(largeForFree.length){
+    const names=largeForFree.map(file=>file.name).join(", ");
+    const warning=largeForFree.length+" fichier(s) dépassent la limite de sécurité Motamii de 50 Mio : "+names+". Aucun envoi n'a été lancé. Réduis leur taille ou garde-les en stockage local.";
+    $("cloudUploadProgress").textContent=warning;
+    say(warning);
+    return;
+  }
   stopCloudUploadRequested=false;
   stopButton.disabled=false;
   const area=$("cloudFileArea").value,folder=$("cloudFileFolder").value.trim()||"Général";
-  const largeForFree=files.filter(file=>file.size>50*1024*1024);
-  if(largeForFree.length && !confirm(largeForFree.length+" fichier(s) dépassent 50 Mo. La limite par fichier du forfait gratuit Supabase est généralement de 50 Mo ; ton projet peut avoir une limite différente selon son offre et ses réglages. Continuer quand même ?")){stopButton.disabled=true;return;}
   button.disabled=true;
   let completed=0,failed=[],failedFiles=[];
   try {
