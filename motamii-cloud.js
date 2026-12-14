@@ -84,9 +84,11 @@ export async function addCloudNote({ name, folder, text, area = "ideas", categor
 async function uploadCloudObject(api, file, path, onProgress, originalName = file.name) {
   const contentType = file.type || "application/octet-stream";
   if (file.size <= 6 * 1024 * 1024) {
+    // Le chemin contient un UUID neuf pour chaque ajout : upsert permet de retenter proprement
+    // si le serveur a reçu le fichier mais que la réponse réseau s’est perdue.
     let lastError;
     for (let attempt = 1; attempt <= 3; attempt++) {
-      const { error } = await api.storage.from(BUCKET).upload(path, file, { contentType, upsert: false });
+      const { error } = await api.storage.from(BUCKET).upload(path, file, { contentType, upsert: true });
       if (!error) {
         if (onProgress) onProgress(file.size, file.size);
         return path;
