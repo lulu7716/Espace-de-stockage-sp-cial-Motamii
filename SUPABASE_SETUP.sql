@@ -6,6 +6,7 @@ create table if not exists public.motamii_items (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   kind text not null check (kind in ('file', 'note')),
+  area text not null default 'games' check (area in ('ideas', 'games')),
   name text not null,
   folder text not null default 'Général',
   mime_type text,
@@ -96,3 +97,9 @@ create policy "Users can delete their own Motamii files"
     bucket_id = 'motamii-files'
     and (storage.foldername(name))[1] = (select auth.uid())::text
   );
+
+
+-- Migration sans perte pour les projets Motamii déjà créés.
+alter table public.motamii_items add column if not exists area text not null default 'games';
+alter table public.motamii_items drop constraint if exists motamii_items_area_check;
+alter table public.motamii_items add constraint motamii_items_area_check check (area in ('ideas', 'games'));
