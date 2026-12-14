@@ -14,7 +14,7 @@ function getWorkerUrl() {
   if (!value) return "";
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) throw new Error();
+    if (url.protocol !== "https:" || !url.hostname.endsWith(".workers.dev") || url.username || url.password || url.pathname !== "/" || url.search || url.hash) throw new Error();
     return value.replace(/\/$/, "");
   } catch {
     throw new Error("L'adresse du Worker Cloudflare enregistrée est invalide. Vérifie la page « Mon compte ».");
