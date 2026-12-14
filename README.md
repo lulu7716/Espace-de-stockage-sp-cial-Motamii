@@ -67,9 +67,9 @@ La page demande l'URL Supabase et la clé publique publishable/anon, puis les co
 
 La page de compte est reliée à l'authentification utilisée par l'espace cloud. La configuration Supabase doit être renseignée sur chaque appareil utilisé.
 
-## Hébergement gratuit
+## Hébergement
 
-Le site statique peut être publié gratuitement avec GitHub Pages si cette option est activée pour le dépôt. Supabase propose également une offre gratuite avec des quotas et conditions susceptibles d'évoluer. L'hébergement gratuit ne signifie pas stockage illimité : il faudra surveiller les limites de stockage et de trafic.
+L'hébergement retenu pour la version cloud est **Cloudflare Pages**, avec le dépôt GitHub comme source. Le site n'est pas encore déployé : la publication attendra l'accord explicite du propriétaire du projet et la configuration des comptes avec un adulte. Supabase conserve l'authentification et les métadonnées ; Cloudflare R2 est prévu pour les fichiers. Les offres gratuites ont des quotas et des conditions susceptibles d'évoluer : aucun stockage illimité ni gratuit à vie n'est promis.
 
 
 ## Couche de stockage cloud
