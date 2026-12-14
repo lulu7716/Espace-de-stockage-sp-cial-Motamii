@@ -1,5 +1,5 @@
-// Motamii — couche cloud : Supabase pour les comptes/métadonnées, Supabase Storage ou R2 pour les fichiers.
-// Les accès R2 passent par le Worker HTTPS et le jeton de session Supabase.
+// Motamii — couche cloud : Supabase uniquement dans la configuration sans paiement.
+// R2 reste désactivé : ses dépassements de quota peuvent être facturés.
 // Les politiques RLS restent l'autorité pour les métadonnées et les partages.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -7,9 +7,14 @@ const CONFIG_KEY = "motamii-supabase-public-config";
 const BUCKET = "motamii-files";
 
 const WORKER_KEY = "motamii-cloudflare-worker-url";
-const R2_PART_SIZE = 8 * 1024 * 1024;
+const R2_ENABLED = false;
 
 function getWorkerUrl() {
+  // Garde-fou : aucun envoi R2 n’est autorisé dans la version strictement gratuite.
+  if (!R2_ENABLED) {
+    localStorage.removeItem(WORKER_KEY);
+    return "";
+  }
   const value = localStorage.getItem(WORKER_KEY) || "";
   if (!value) return "";
   try {
@@ -17,7 +22,7 @@ function getWorkerUrl() {
     if (url.protocol !== "https:" || !url.hostname.endsWith(".workers.dev") || url.username || url.password || url.pathname !== "/" || url.search || url.hash) throw new Error();
     return value.replace(/\/$/, "");
   } catch {
-    throw new Error("L'adresse du Worker Cloudflare enregistrée est invalide. Vérifie la page « Mon compte ».");
+    throw new Error("L’adresse du Worker Cloudflare enregistrée est invalide.");
   }
 }
 
