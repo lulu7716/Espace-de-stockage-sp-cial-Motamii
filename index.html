@@ -48,7 +48,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
       <label for="cloudFileArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudFileArea" class="filter" style="width:100%"><option value="games">Fichiers de jeux</option><option value="ideas">Espace Idées</option></select><label for="cloudFileCategory">Catégorie</label><select id="cloudFileCategory" class="filter"><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><label for="cloudFile" style="display:block;margin:10px 0 5px">Photo ou fichier</label>
       <input id="cloudFile" type="file" multiple required style="max-width:100%"><div id="cloudFileSummary" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:6px">Les fichiers sont envoyés un par un pour limiter la charge. Les fichiers de plus de 6 Mo utilisent un envoi par morceaux avec reprise si la connexion coupe. Pour éviter les envois qui risquent d'être facturés, Motamii bloque les fichiers cloud de plus de 50 Mio. Les fichiers plus gros peuvent rester dans ton stockage local si ton appareil le permet. Motamii ne possède pas encore d’antivirus : n’ajoute et n’ouvre que des fichiers provenant de personnes de confiance. Les aperçus sont réservés aux images classiques ; les autres formats doivent être téléchargés puis vérifiés avec la protection de ton appareil.</div><div id="cloudUploadProgress" class="meta" role="status" aria-live="polite" style="margin-top:8px"></div>
       <label for="cloudFileFolder" style="display:block;margin:10px 0 5px">Dossier</label>
-      <input id="cloudFileFolder" maxlength="40" value="Général" style="width:100%">
+      <input id="cloudFileFolder" list="cloudFileFolderOptions" maxlength="40" value="Général" style="width:100%"><datalist id="cloudFileFolderOptions"><option value="Général"></option></datalist>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="primary small" type="submit">Envoyer dans le cloud</button><button class="secondary small" id="cloudUploadStop" type="button" disabled>Arrêter après le fichier en cours</button></div>
     </form>
     <form id="cloudNoteForm" class="stat" style="padding:14px">
@@ -56,7 +56,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
       <label for="cloudNoteArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudNoteArea" class="filter" style="width:100%"><option value="ideas">Espace Idées</option><option value="games">Fichiers de jeux</option></select><label for="cloudNoteCategory">Catégorie</label><select id="cloudNoteCategory" class="filter"><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><label for="cloudNoteName" style="display:block;margin:10px 0 5px">Titre</label>
       <input id="cloudNoteName" maxlength="180" required placeholder="Titre de la note" style="width:100%">
       <label for="cloudNoteFolder" style="display:block;margin:10px 0 5px">Dossier</label>
-      <input id="cloudNoteFolder" maxlength="40" value="Général" style="width:100%">
+      <input id="cloudNoteFolder" list="cloudNoteFolderOptions" maxlength="40" value="Général" style="width:100%"><datalist id="cloudNoteFolderOptions"><option value="Général"></option></datalist>
       <label for="cloudNoteText" style="display:block;margin:10px 0 5px">Contenu</label>
       <textarea id="cloudNoteText" maxlength="5000" required rows="3" style="width:100%"></textarea>
       <button class="primary small" type="submit" style="margin-top:12px">Enregistrer la note</button>
@@ -260,8 +260,18 @@ function openFolderDeleteDialog(folder){
   dialog.showModal();
 }
 let openedCloudFolder=null;
+function updateFolderSuggestions(){
+  const fileOptions=$("cloudFileFolderOptions"),noteOptions=$("cloudNoteFolderOptions");
+  if(!fileOptions||!noteOptions)return;
+  fileOptions.replaceChildren();noteOptions.replaceChildren();
+  [["Général",null],...allCloudFolders.filter(f=>f.area===$("cloudFileArea").value).map(f=>[f.name,f.id])].forEach(([name])=>{const option=document.createElement("option");option.value=name;fileOptions.append(option);});
+  [["Général",null],...allCloudFolders.filter(f=>f.area===$("cloudNoteArea").value).map(f=>[f.name,f.id])].forEach(([name])=>{const option=document.createElement("option");option.value=name;noteOptions.append(option);});
+}
+$("cloudFileArea").addEventListener("change",updateFolderSuggestions);
+$("cloudNoteArea").addEventListener("change",updateFolderSuggestions);
 function renderCloudFolders(){
   const list=$("cloudFolderList");list.replaceChildren();
+  updateFolderSuggestions();
   if(!allCloudFolders.length){const empty=document.createElement("span");empty.className="meta";empty.textContent="Aucun dossier créé pour le moment.";list.append(empty);return;}
   allCloudFolders.forEach(folder=>{
     let holdTimer=null,suppressSelect=false;
