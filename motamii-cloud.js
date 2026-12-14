@@ -174,14 +174,32 @@ export async function updateCloudItem(itemId, changes) {
 }
 
 export async function deleteCloudItem(item) {
-  await getCloudUser();
+  const user = await getCloudUser();
   const api = getCloudClient();
-  if (item.kind === "file" && item.storage_path) {
-    const { error } = await api.storage.from(BUCKET).remove([item.storage_path]);
-    if (error) throw error;
+  if (!item || !item.id || item.user_id !== user.id) {
+    throw new Error("Suppression refusée : cet élément n'appartient pas à ton compte.");
   }
-  const { error } = await api.from("motamii_items").delete().eq("id", item.id);
-  if (error) throw error;
+
+  // Supprimer d'abord la fiche évite de perdre le fichier si la base refuse la suppression.
+  const { data: removedRows, error: rowError } = await api.from("motamii_items")
+    .delete().eq("id", item.id).eq("user_id", user.id)
+    .select("id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at");
+  if (rowError) throw rowError;
+  if (!removedRows || removedRows.length !== 1) {
+    throw new Error("Aucun élément supprimé. Actualise la bibliothèque puis réessaie.");
+  }
+
+  if (item.kind === "file" && item.storage_path) {
+    const { error: storageError } = await api.storage.from(BUCKET).remove([item.storage_path]);
+    if (storageError) {
+      // Si le fichier n'a pas pu être retiré, restaure sa fiche pour ne pas le faire disparaître de la bibliothèque.
+      const { error: restoreError } = await api.from("motamii_items").insert(removedRows[0]);
+      if (restoreError) {
+        throw new Error("Le fichier est toujours dans le stockage, mais sa fiche n'a pas pu être restaurée automatiquement. Ne réessaie pas de le supprimer ; demande de l'aide à l'adulte qui gère le projet. Détail : " + restoreError.message);
+      }
+      throw new Error("Le fichier n'a pas été supprimé du stockage. Sa fiche a été restaurée ; réessaie plus tard. Détail : " + storageError.message);
+    }
+  }
 }
 
 export async function getMyShareCode() {
