@@ -44,14 +44,20 @@ drop policy if exists "Users can add their own Motamii items" on public.motamii_
 create policy "Users can add their own Motamii items"
   on public.motamii_items for insert
   to authenticated
-  with check ((select auth.uid()) = user_id);
+  with check (
+    (select auth.uid()) = user_id
+    and (kind = 'note' or (kind = 'file' and (storage.foldername(storage_path))[1] = (select auth.uid())::text))
+  );
 
 drop policy if exists "Users can update their own Motamii items" on public.motamii_items;
 create policy "Users can update their own Motamii items"
   on public.motamii_items for update
   to authenticated
   using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id);
+  with check (
+    (select auth.uid()) = user_id
+    and (kind = 'note' or (kind = 'file' and (storage.foldername(storage_path))[1] = (select auth.uid())::text))
+  );
 
 drop policy if exists "Users can delete their own Motamii items" on public.motamii_items;
 create policy "Users can delete their own Motamii items"
@@ -156,6 +162,19 @@ create or replace function public.motamii_share_item(p_item_id uuid, p_share_cod
 revoke all on function public.motamii_share_item(uuid, uuid) from public, anon;
 grant execute on function public.motamii_share_item(uuid, uuid) to authenticated;
 drop policy if exists "Recipients can download shared Motamii files" on storage.objects;
-create policy "Recipients can download shared Motamii files" on storage.objects for select to authenticated using (bucket_id = 'motamii-files' and exists (select 1 from public.motamii_items i join public.motamii_shares s on s.item_id = i.id where i.storage_path = storage.objects.name and i.deleted_at is null and s.recipient_id = (select auth.uid())));
+create policy "Recipients can download shared Motamii files" on storage.objects for select to authenticated using (
+  bucket_id = 'motamii-files'
+  and exists (
+    select 1
+    from public.motamii_items i
+    join public.motamii_shares s on s.item_id = i.id
+    where i.storage_path = storage.objects.name
+      and i.kind = 'file'
+      and i.deleted_at is null
+      and s.owner_id = i.user_id
+      and s.recipient_id = (select auth.uid())
+      and (storage.foldername(storage.objects.name))[1] = i.user_id::text
+  )
+);
 
 revoke all on function public.motamii_create_profile() from public, anon, authenticated;
