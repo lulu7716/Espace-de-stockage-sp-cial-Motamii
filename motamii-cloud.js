@@ -130,7 +130,7 @@ async function uploadCloudObject(api, file, path, onProgress, originalName = fil
         return typeof candidate === "string"
           && entry.metadata?.bucketName === BUCKET
           && entry.size === file.size
-          && candidate.startsWith(path.slice(0, path.indexOf("/") + 1))
+          && candidate.startsWith(path.slice(0, path.lastIndexOf("/") + 1))
           && candidate.endsWith("-" + safeFileName(originalName));
       });
       if (previousPath) {
@@ -145,7 +145,10 @@ async function uploadCloudObject(api, file, path, onProgress, originalName = fil
 
 export async function addCloudFile({ file, name, folder, area = "games", category = "other", onProgress }) {
   const user = await getCloudUser();
-  const path = user.id + "/" + crypto.randomUUID() + "-" + safeFileName(name || file.name);
+  // Arborescence cloud : compte / espace / catégorie / dossier / fichier unique.
+  // Le premier segment reste toujours l’UUID du compte pour respecter les règles RLS/Storage.
+  const safeFolder = safeFileName(folder || "General").slice(0, 40) || "General";
+  const path = [user.id, area === "ideas" ? "ideas" : "games", safeCategory(category), safeFolder, crypto.randomUUID() + "-" + safeFileName(name || file.name)].join("/");
   const api = getCloudClient();
   const storedPath = await uploadCloudObject(api, file, path, onProgress, name || file.name);
   const row = {
