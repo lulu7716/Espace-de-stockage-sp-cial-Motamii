@@ -132,7 +132,7 @@ try{
 
 
 <script type="module">
-import { listCloudItems, listTrashItems, restoreCloudItem, permanentlyDeleteCloudItem, addCloudNote, addCloudFile, downloadCloudFile, updateCloudItem, deleteCloudItem, getCloudUser, getMyShareCode, shareCloudItem, listIncomingShares, listOutgoingShares, revokeCloudShare } from "./motamii-cloud.js";
+import { listCloudItems, listTrashItems, restoreCloudItem, permanentlyDeleteCloudItem, addCloudNote, addCloudFile, downloadCloudFile, getCloudFileUrl, updateCloudItem, deleteCloudItem, getCloudUser, getMyShareCode, shareCloudItem, listIncomingShares, listOutgoingShares, revokeCloudShare } from "./motamii-cloud.js";
 const $ = id => document.getElementById(id);
 const message = $("cloudMessage");
 const ideasList = $("cloudIdeas");
@@ -167,8 +167,7 @@ async function showCloudPreview(item) {
   closeCloudPreview();
   try {
     say("Chargement de l'aperçu…");
-    const blob=await downloadCloudFile(item);
-    cloudPreviewUrl=URL.createObjectURL(blob);
+    cloudPreviewUrl=await getCloudFileUrl(item);
     $("cloudPreviewTitle").textContent=item.name;
     const type=item.mime_type||"";
     const tag=type==="application/pdf"?"iframe":type.startsWith("image/")?"img":type.startsWith("audio/")?"audio":"video";
@@ -196,7 +195,7 @@ function cardFor(item, options={}) {
   if(item.kind==="file") {
     if(isPreviewable(item)) actions.append(makeButton("Aperçu",async()=>showCloudPreview(item)));
     actions.append(makeButton("Télécharger",async()=>{
-      try{say("Vérification et téléchargement de "+(item.name||"fichier")+"…");const blob=await downloadCloudFile(item);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=item.name||"fichier";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);say("Copie téléchargée et taille vérifiée : "+(item.name||"fichier"));}
+      try{say("Préparation du téléchargement de "+(item.name||"fichier")+"…");const url=await getCloudFileUrl(item,true);const a=document.createElement("a");a.href=url;a.rel="noopener";a.click();say("Téléchargement lancé : "+(item.name||"fichier"));}
       catch(e){say("Téléchargement non validé : "+e.message);}
     }));
   }
