@@ -71,10 +71,17 @@ export async function addCloudNote({ name, folder, text, area = "ideas", categor
 async function uploadCloudObject(api, file, path, onProgress) {
   const contentType = file.type || "application/octet-stream";
   if (file.size <= 6 * 1024 * 1024) {
-    const { error } = await api.storage.from(BUCKET).upload(path, file, { contentType, upsert: false });
-    if (error) throw error;
-    if (onProgress) onProgress(file.size, file.size);
-    return;
+    let lastError;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const { error } = await api.storage.from(BUCKET).upload(path, file, { contentType, upsert: false });
+      if (!error) {
+        if (onProgress) onProgress(file.size, file.size);
+        return;
+      }
+      lastError = error;
+      if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 1200));
+    }
+    throw new Error("Envoi interrompu après 3 tentatives. Réessaie avec le même fichier. Détail : " + (lastError?.message || "erreur réseau"));
   }
   const { data: sessionData, error: sessionError } = await api.auth.getSession();
   if (sessionError) throw sessionError;
@@ -128,7 +135,10 @@ export async function addCloudFile({ file, name, folder, area = "games", categor
     .insert(row)
     .select("id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,created_at,updated_at").single();
   if (error) {
-    await api.storage.from(BUCKET).remove([path]);
+    const cleanup = await api.storage.from(BUCKET).remove([path]);
+    if (cleanup.error) {
+      throw new Error("La fiche du fichier n'a pas pu être enregistrée. Le fichier envoyé peut rester temporairement dans le stockage ; conserve le nom et contacte l'adulte responsable avant de réessayer. Détail : " + error.message);
+    }
     throw error;
   }
   return data;
@@ -141,6 +151,9 @@ export async function downloadCloudFile(item) {
   await getCloudUser();
   const { data, error } = await getCloudClient().storage.from(BUCKET).download(item.storage_path);
   if (error) throw error;
+  if (Number.isFinite(Number(item.size_bytes)) && data.size !== Number(item.size_bytes)) {
+    throw new Error("La taille reçue ne correspond pas à la fiche du fichier. La copie n'a pas été téléchargée ; réessaie et vérifie l'original.");
+  }
   return data;
 }
 
