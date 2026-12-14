@@ -71,7 +71,7 @@ $("saveWorker").onclick=()=>{
  const value=$("workerUrl").value.trim();
  if(!value){localStorage.removeItem(workerKey);message("Adresse Worker supprimée. Les nouveaux fichiers utiliseront Supabase.");return;}
  if(!isSafeWorkerUrl(value)){message("Adresse Worker refusée : utilise une adresse HTTPS complète, sans chemin ni paramètre.");return;}
- localStorage.setItem(workerKey,value.replace(/\\/$/,""));
+ localStorage.setItem(workerKey,(value.endsWith("/") ? value.slice(0,-1) : value));
  message("Adresse du Worker enregistrée sur cet appareil. Le stockage R2 sera utilisé pour les prochains fichiers.");
 };
 $("saveConfig").onclick=()=>{
