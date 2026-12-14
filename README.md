@@ -166,7 +166,7 @@ La suppression depuis la bibliothèque cloud déplace désormais l'élément dan
 
 **Mise à jour d'un projet Supabase déjà configuré :** exécute à nouveau le fichier complet `SUPABASE_SETUP.sql` dans le SQL Editor afin d'ajouter la colonne `deleted_at` et les règles qui masquent les éléments supprimés aux personnes avec qui ils étaient partagés. Le script est prévu pour être réexécuté.
 
-Les aperçus et téléchargements depuis la bibliothèque utilisent désormais des liens signés temporaires du bucket privé. Le navigateur peut ainsi lire ou télécharger directement le fichier au lieu de créer d'abord une copie Blob complète en mémoire dans la page. Les sauvegardes ZIP restent une opération locale en mémoire, d'où leurs limites spécifiques.
+Les aperçus et téléchargements depuis la bibliothèque utilisent désormais des liens signés temporaires du bucket privé, valables 10 minutes. Le navigateur peut ainsi lire ou télécharger directement le fichier au lieu de créer d'abord une copie Blob complète en mémoire dans la page. Un lien déjà créé peut rester utilisable jusqu'à son expiration, même si le partage est retiré entre-temps ; le délai est limité à 10 minutes. Les sauvegardes ZIP restent une opération locale en mémoire, d'où leurs limites spécifiques.
 
 ### Vérifications automatiques du code
 
