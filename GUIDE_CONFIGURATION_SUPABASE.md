@@ -71,6 +71,10 @@ Avec deux comptes de test autorisés :
 
 Si un test échoue, arrêtez l'utilisation du cloud et demandez une vérification technique. Ne stockez pas de données sensibles avant validation.
 
+## Comptes séparés et quota partagé
+
+Chaque compte Motamii dispose de sa propre bibliothèque privée grâce à son identifiant utilisateur et aux règles RLS. Toutefois, plusieurs comptes créés dans **un même projet Supabase** utilisent le même bucket Storage et partagent donc le quota de stockage du projet. Ajouter des comptes ne crée pas d'espace cloud supplémentaire et ne rend pas le stockage illimité. N'essaie pas de contourner les quotas en multipliant les projets ou les comptes.
+
 ## 7. Limite de taille appliquée par Motamii
 
 Pour rester dans une configuration sans paiement, l'interface bloque tout fichier cloud de plus de 50 Mio avant de lancer l'envoi. Le fichier reste sur ton appareil : tu peux le conserver en stockage local si le navigateur dispose d'assez de place. Cette limite est une protection de l'application ; vérifie toujours les quotas et conditions affichés par Supabase, qui peuvent évoluer.
