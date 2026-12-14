@@ -104,6 +104,7 @@ export async function updateCloudItem(itemId, changes) {
   const safe = {};
   if (typeof changes.name === "string") safe.name = changes.name.slice(0, 180);
   if (typeof changes.folder === "string") safe.folder = changes.folder.slice(0, 40) || "Général";
+  if (typeof changes.note_content === "string") safe.note_content = changes.note_content.slice(0, 5000);
   safe.updated_at = new Date().toISOString();
   const { data, error } = await getCloudClient().from("motamii_items")
     .update(safe).eq("id", itemId)
