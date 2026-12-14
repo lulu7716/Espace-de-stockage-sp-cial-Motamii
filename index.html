@@ -43,7 +43,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
   <section class="cloud-space" style="margin:14px 0;padding:14px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
       <div><strong>📁 Mes dossiers</strong><p class="meta" style="margin:5px 0 0">Tes dossiers restent enregistrés, même lorsqu'ils sont vides.</p></div>
-      <button class="primary small" id="cloudCreateFolder" type="button">+ Créer un dossier</button><button class="secondary small" id="openWritingPageBtn" type="button">✍️ Nouvelle page d’écriture</button>
+      <button class="primary small" id="cloudCreateFolder" type="button">+ Créer un dossier</button><button class="secondary small" id="openWritingPageBtn" type="button">✍️ Nouvelle page d’écriture</button><button class="secondary small" id="openDrawingPageBtn" type="button">🎨 Nouvelle page de dessin</button>
     </div>
     <div id="cloudFolderList" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><span class="meta">Chargement des dossiers…</span></div>
   </section>
@@ -67,6 +67,21 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
 </div>
 <div id="writingCanvas" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Page blanche d’écriture" style="background:#fff;color:#202124;min-height:55vh;padding:38px;max-width:850px;margin:0 auto;border:1px solid #d5d9df;border-radius:4px;box-shadow:0 2px 12px #00000012;outline:none;line-height:1.65;font-family:Arial,sans-serif;font-size:16px;overflow-wrap:anywhere"></div>
 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px"><span id="writingStatus" class="meta">Ta page sera enregistrée dans ton espace cloud comme une note.</span><button type="button" class="primary" id="writingSaveBtn">Enregistrer dans Motamii</button></div>
+</dialog>
+<dialog id="drawingPageDialog" class="modal" style="width:96vw;max-width:1200px;height:94vh;max-height:94vh;padding:14px;overflow:auto">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px"><div><h2 style="margin:0">🎨 Motamii Dessin</h2><p class="meta" style="margin:4px 0 0">Une grande feuille blanche pour tes dessins</p></div><button type="button" class="secondary" id="drawingCloseBtn">Fermer</button></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+<input id="drawingTitle" maxlength="150" placeholder="Nom de ton dessin" style="flex:1;min-width:180px">
+<select id="drawingArea" class="filter"><option value="ideas">Espace Idées</option><option value="games">Fichiers de jeux</option></select>
+<label class="secondary small" style="display:flex;align-items:center;gap:6px">Couleur <input id="drawingColor" type="color" value="#202124" style="width:30px;height:26px;padding:0;border:0"></label>
+<label class="secondary small" style="display:flex;align-items:center;gap:6px">Épaisseur <input id="drawingWidth" type="range" min="1" max="40" value="5" style="width:90px"></label>
+<button type="button" class="secondary small" id="drawingEraserBtn">Gomme</button><button type="button" class="secondary small" id="drawingPenBtn">Crayon</button>
+<button type="button" class="secondary small" id="drawingUndoBtn">↶ Annuler</button><button type="button" class="secondary small" id="drawingRedoBtn">↷ Rétablir</button><button type="button" class="secondary small" id="drawingClearBtn">Effacer la page</button>
+</div>
+<div style="background:#e8ebef;padding:8px;border-radius:12px;overflow:auto">
+<canvas id="drawingCanvas" width="1400" height="900" aria-label="Grande feuille blanche pour dessiner" style="display:block;width:100%;height:auto;max-height:62vh;object-fit:contain;touch-action:none;background:#fff;border:1px solid #cbd0d8;border-radius:4px;cursor:crosshair"></canvas>
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px"><span id="drawingStatus" class="meta">Dessine avec la souris, le doigt ou un stylet.</span><button type="button" class="primary" id="drawingSaveBtn">Enregistrer dans Motamii</button></div>
 </dialog>
 <form id="cloudNoteForm" class="stat" style="padding:14px">
       <strong>Ajouter une note</strong>
@@ -663,6 +678,37 @@ $("cloudFileForm").addEventListener("submit",async e=>{
     await refresh();
   } finally {button.disabled=false;stopButton.disabled=true;}
 });
+const drawingDialog=$("drawingPageDialog"),drawingCanvas=$("drawingCanvas"),drawingCtx=drawingCanvas.getContext("2d");
+let drawingMode="pen",drawingActive=false,drawingLast=null,drawingUndo=[],drawingRedo=[];
+function drawingSnapshot(){try{drawingUndo.push(drawingCtx.getImageData(0,0,drawingCanvas.width,drawingCanvas.height));if(drawingUndo.length>25)drawingUndo.shift();drawingRedo=[];}catch{}}
+function drawingBlank(){drawingCtx.save();drawingCtx.fillStyle="#ffffff";drawingCtx.fillRect(0,0,drawingCanvas.width,drawingCanvas.height);drawingCtx.restore();drawingUndo=[];drawingRedo=[];drawingSnapshot();}
+function drawingPoint(event){const rect=drawingCanvas.getBoundingClientRect();return{x:(event.clientX-rect.left)*drawingCanvas.width/rect.width,y:(event.clientY-rect.top)*drawingCanvas.height/rect.height};}
+function drawingStart(event){if(event.button!==undefined&&event.button!==0)return;event.preventDefault();drawingSnapshot();drawingActive=true;drawingLast=drawingPoint(event);try{drawingCanvas.setPointerCapture(event.pointerId)}catch{}drawingCtx.beginPath();drawingCtx.arc(drawingLast.x,drawingLast.y,Math.max(0.5,Number($("drawingWidth").value)/2),0,Math.PI*2);drawingCtx.fillStyle=drawingMode==="eraser"?"#ffffff":$("drawingColor").value;drawingCtx.fill();}
+function drawingMove(event){if(!drawingActive)return;event.preventDefault();const p=drawingPoint(event);drawingCtx.beginPath();drawingCtx.moveTo(drawingLast.x,drawingLast.y);drawingCtx.lineTo(p.x,p.y);drawingCtx.lineCap="round";drawingCtx.lineJoin="round";drawingCtx.lineWidth=Number($("drawingWidth").value);drawingCtx.strokeStyle=drawingMode==="eraser"?"#ffffff":$("drawingColor").value;drawingCtx.stroke();drawingLast=p;}
+function drawingEnd(event){if(!drawingActive)return;drawingActive=false;drawingLast=null;try{drawingCanvas.releasePointerCapture(event.pointerId)}catch{}}
+$("openDrawingPageBtn").addEventListener("click",()=>{$("drawingTitle").value="";$("drawingArea").value=$("cloudFileArea").value||"ideas";drawingBlank();$("drawingStatus").textContent="Dessine avec la souris, le doigt ou un stylet.";drawingDialog.showModal();});
+$("drawingCloseBtn").addEventListener("click",()=>drawingDialog.close());
+drawingDialog.addEventListener("click",e=>{if(e.target===drawingDialog)drawingDialog.close();});
+drawingCanvas.addEventListener("pointerdown",drawingStart);drawingCanvas.addEventListener("pointermove",drawingMove);drawingCanvas.addEventListener("pointerup",drawingEnd);drawingCanvas.addEventListener("pointercancel",drawingEnd);drawingCanvas.addEventListener("lostpointercapture",()=>{drawingActive=false;});
+$("drawingEraserBtn").addEventListener("click",()=>{drawingMode="eraser";$("drawingStatus").textContent="Gomme activée : passe sur les traits à effacer.";});
+$("drawingPenBtn").addEventListener("click",()=>{drawingMode="pen";$("drawingStatus").textContent="Crayon activé.";});
+$("drawingUndoBtn").addEventListener("click",()=>{if(drawingUndo.length<2)return;const current=drawingUndo.pop();drawingRedo.push(current);drawingCtx.putImageData(drawingUndo[drawingUndo.length-1],0,0);});
+$("drawingRedoBtn").addEventListener("click",()=>{if(!drawingRedo.length)return;const state=drawingRedo.pop();drawingUndo.push(state);drawingCtx.putImageData(state,0,0);});
+$("drawingClearBtn").addEventListener("click",()=>{drawingSnapshot();drawingBlank();$("drawingStatus").textContent="La feuille est blanche.";});
+$("drawingSaveBtn").addEventListener("click",async()=>{
+ const title=$("drawingTitle").value.trim();if(!title){$("drawingStatus").textContent="Donne un nom à ton dessin avant de l’enregistrer."; $("drawingTitle").focus();return;}
+ const button=$("drawingSaveBtn");button.disabled=true;$("drawingStatus").textContent="Préparation de l’image…";
+ try{
+  const blob=await new Promise((resolve,reject)=>drawingCanvas.toBlob(value=>value?resolve(value):reject(new Error("Impossible de créer l’image.")),"image/png"));
+  const file=new File([blob],title.replace(/[\\/:*?"<>|]/g,"-").slice(0,130)+".png",{type:"image/png"});
+  if(file.size>50*1024*1024)throw new Error("L’image dépasse la limite de 50 Mio.");
+  $("drawingStatus").textContent="Enregistrement dans le cloud…";
+  await addCloudFile({file,name:file.name,folder:"Général",area:$("drawingArea").value,category:"image"});
+  $("drawingStatus").textContent="Dessin enregistré dans Motamii !";drawingDialog.close();await refresh();
+ }catch(error){$("drawingStatus").textContent="Enregistrement impossible : "+error.message;}
+ finally{button.disabled=false;}
+});
+drawingBlank();
 const writingDialog=$("writingPageDialog"),writingCanvas=$("writingCanvas");
 $("openWritingPageBtn").addEventListener("click",()=>{$("writingTitle").value="";$("writingArea").value=$("cloudNoteArea").value||"ideas";writingCanvas.innerHTML="";$("writingStatus").textContent="Ta page sera enregistrée dans ton espace cloud comme une note.";writingDialog.showModal();writingCanvas.focus();});
 $("writingCloseBtn").addEventListener("click",()=>writingDialog.close());
