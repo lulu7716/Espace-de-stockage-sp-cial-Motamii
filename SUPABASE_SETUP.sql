@@ -151,3 +151,5 @@ revoke all on function public.motamii_share_item(uuid, uuid) from public, anon;
 grant execute on function public.motamii_share_item(uuid, uuid) to authenticated;
 drop policy if exists "Recipients can download shared Motamii files" on storage.objects;
 create policy "Recipients can download shared Motamii files" on storage.objects for select to authenticated using (bucket_id = 'motamii-files' and exists (select 1 from public.motamii_items i join public.motamii_shares s on s.item_id = i.id where i.storage_path = storage.objects.name and s.recipient_id = (select auth.uid())));
+
+revoke all on function public.motamii_create_profile() from public, anon, authenticated;
