@@ -5,6 +5,115 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const CONFIG_KEY = "motamii-supabase-public-config";
 const BUCKET = "motamii-files";
+
+const WORKER_KEY = "motamii-cloudflare-worker-url";
+const R2_PART_SIZE = 8 * 1024 * 1024;
+
+function getWorkerUrl() {
+  const value = localStorage.getItem(WORKER_KEY) || "";
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) throw new Error();
+    return value.replace(/\/$/, "");
+  } catch {
+    throw new Error("L'adresse du Worker Cloudflare enregistrée est invalide. Vérifie la page « Mon compte ».");
+  }
+}
+
+async function workerRequest(path, options = {}) {
+  const base = getWorkerUrl();
+  if (!base) throw new Error("Le Worker R2 n'est pas configuré sur cet appareil.");
+  const { data, error } = await getCloudClient().auth.getSession();
+  if (error) throw error;
+  const token = data.session?.access_token;
+  if (!token) throw new Error("Ta session a expiré. Reconnecte-toi.");
+  const response = await fetch(base + path, {
+    ...options,
+    headers: { authorization: "Bearer " + token, ...(options.headers || {}) }
+  });
+  if (!response.ok) {
+    let message = "Erreur du stockage R2 (" + response.status + ").";
+    try { const body = await response.json(); if (body?.error) message = body.error; } catch {}
+    throw new Error(message);
+  }
+  return response;
+}
+
+async function uploadR2Object(file, path, onProgress) {
+  if (file.size <= 6 * 1024 * 1024) {
+    let lastError;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        await workerRequest("/objects", { method: "POST", headers: {
+          "x-motamii-key": path, "content-type": file.type || "application/octet-stream"
+        }, body: file });
+        if (onProgress) onProgress(file.size, file.size);
+        return;
+      } catch (error) {
+        lastError = error;
+        if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 1200));
+      }
+    }
+    throw new Error("Envoi R2 interrompu après 3 tentatives. Détail : " + (lastError?.message || "erreur réseau"));
+  }
+
+  let uploadId = null;
+  let completed = false;
+  try {
+    const created = await workerRequest("/multipart?action=create", { method: "POST", headers: {
+      "x-motamii-key": path, "content-type": file.type || "application/octet-stream"
+    }});
+    uploadId = (await created.json()).uploadId;
+    if (!uploadId) throw new Error("Le stockage n'a pas créé la session d'envoi fractionné.");
+    const parts = [];
+    const count = Math.ceil(file.size / R2_PART_SIZE);
+    for (let index = 0; index < count; index++) {
+      const partNumber = index + 1;
+      const startByte = index * R2_PART_SIZE;
+      const chunk = file.slice(startByte, Math.min(startByte + R2_PART_SIZE, file.size));
+      let result = null;
+      let lastError = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const response = await workerRequest("/multipart?action=part&uploadId=" + encodeURIComponent(uploadId) + "&partNumber=" + partNumber, {
+            method: "PUT", headers: { "x-motamii-key": path, "content-type": "application/octet-stream" }, body: chunk
+          });
+          result = await response.json();
+          break;
+        } catch (error) {
+          lastError = error;
+          if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 1500));
+        }
+      }
+      if (!result?.etag) throw new Error("Partie " + partNumber + " non confirmée : " + (lastError?.message || "réponse incomplète"));
+      parts.push({ partNumber, etag: result.etag, size: chunk.size });
+      if (onProgress) onProgress(Math.min(startByte + chunk.size, file.size), file.size);
+    }
+    await workerRequest("/multipart?action=complete&uploadId=" + encodeURIComponent(uploadId) + "&partNumber=1", {
+      method: "POST", headers: { "x-motamii-key": path, "content-type": "application/json" }, body: JSON.stringify({ parts })
+    });
+    completed = true;
+  } finally {
+    if (uploadId && !completed) {
+      try {
+        await workerRequest("/multipart?action=abort&uploadId=" + encodeURIComponent(uploadId) + "&partNumber=1", {
+          method: "DELETE", headers: { "x-motamii-key": path }
+        });
+      } catch {}
+    }
+  }
+}
+
+async function deleteR2Orphan(path) {
+  await workerRequest("/objects/orphan", { method: "DELETE", headers: { "x-motamii-key": path } });
+}
+
+async function fetchR2Blob(item) {
+  const response = await workerRequest("/objects?item=" + encodeURIComponent(item.id));
+  return response.blob();
+}
+
 let client = null;
 
 export function getCloudClient() {
