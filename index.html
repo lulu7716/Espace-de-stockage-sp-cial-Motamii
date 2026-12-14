@@ -259,18 +259,23 @@ function openFolderDeleteDialog(folder){
   dialog.addEventListener("close",()=>dialog.remove(),{once:true});
   dialog.showModal();
 }
+let openedCloudFolder=null;
 function renderCloudFolders(){
   const list=$("cloudFolderList");list.replaceChildren();
   if(!allCloudFolders.length){const empty=document.createElement("span");empty.className="meta";empty.textContent="Aucun dossier créé pour le moment.";list.append(empty);return;}
   allCloudFolders.forEach(folder=>{
     let holdTimer=null,suppressSelect=false;
-    const button=makeButton("📁 "+folder.name+" · "+(folder.area==="ideas"?"Idées":"Jeux"),()=>{
+    const isOpen=openedCloudFolder&&openedCloudFolder.id===folder.id;
+    const button=makeButton((isOpen?"📂 ":"📁 ")+folder.name+" · "+(folder.area==="ideas"?"Idées":"Jeux"),()=>{
       if(suppressSelect){suppressSelect=false;return;}
+      openedCloudFolder=folder;
       $("cloudFileArea").value=folder.area;$("cloudNoteArea").value=folder.area;
       $("cloudFileFolder").value=folder.name;$("cloudNoteFolder").value=folder.name;
-      say("Dossier « "+folder.name+" » sélectionné pour les prochains ajouts.");
+      renderCloudFolders();
+      renderCloudItems();
+      say("Dossier « "+folder.name+" » ouvert.");
     });
-    button.title="Appui court : sélectionner · Maintenir : supprimer le dossier";
+    button.title="Clic rapide : ouvrir le dossier · Maintenir : supprimer le dossier";
     button.addEventListener("pointerdown",event=>{
       suppressSelect=false;
       try{button.setPointerCapture(event.pointerId);}catch{}
@@ -286,9 +291,32 @@ function renderCloudFolders(){
 }
 function renderCloudItems(){
   const q=$("cloudSearch").value.trim().toLocaleLowerCase("fr"), cat=$("cloudCategoryFilter").value, sort=$("cloudSort").value;
-  let items=allCloudItems.filter(x=>x.user_id===currentUserId).filter(x=>{const hay=[x.name,x.folder,x.category,x.note_content].join(" ").toLocaleLowerCase("fr");return (!q||hay.includes(q))&&(!cat||x.category===cat);});
+  const own=allCloudItems.filter(x=>x.user_id===currentUserId);
+  let items=own.filter(x=>{
+    const hay=[x.name,x.folder,x.category,x.note_content].join(" ").toLocaleLowerCase("fr");
+    const matchesSearch=!q||hay.includes(q),matchesCategory=!cat||x.category===cat;
+    const matchesFolder=!openedCloudFolder||(x.area===openedCloudFolder.area&&(x.folder||"Général").toLocaleLowerCase("fr")===openedCloudFolder.name.toLocaleLowerCase("fr"));
+    return matchesSearch&&matchesCategory&&matchesFolder;
+  });
   items.sort((a,b)=>{if(sort==="az")return (a.name||"").localeCompare(b.name||"","fr");if(sort==="za")return (b.name||"").localeCompare(a.name||"","fr");if(sort==="largest")return (b.size_bytes||0)-(a.size_bytes||0);const d=new Date(a.created_at||0)-new Date(b.created_at||0);return sort==="oldest"?d:-d;});
-  ideasList.replaceChildren();gamesList.replaceChildren();items.forEach(x=>(x.area==="ideas"?ideasList:gamesList).append(cardFor(x)));$("cloudFilterCount").textContent=items.length+" élément(s) affiché(s) sur "+allCloudItems.filter(x=>x.user_id===currentUserId).length;
+  ideasList.replaceChildren();gamesList.replaceChildren();
+  if(openedCloudFolder){
+    (openedCloudFolder.area==="ideas"?ideasList:gamesList).append(...items.map(x=>cardFor(x)));
+    const heading=document.createElement("strong");
+    heading.textContent="📂 "+openedCloudFolder.name+" — "+items.length+" élément(s)";
+    const back=makeButton("← Tous les fichiers",()=>{
+      openedCloudFolder=null;renderCloudFolders();renderCloudItems();
+    });
+    back.className="secondary";
+    $("cloudFilterCount").replaceChildren(heading,back);
+    if(!items.length){const empty=document.createElement("p");empty.className="meta";empty.textContent="Ce dossier est vide pour le moment."; (openedCloudFolder.area==="ideas"?ideasList:gamesList).append(empty);}
+    $("cloudIdeasSpace").hidden=openedCloudFolder.area!=="ideas";
+    $("cloudGamesSpace").hidden=openedCloudFolder.area!=="games";
+  }else{
+    $("cloudIdeasSpace").hidden=false;$("cloudGamesSpace").hidden=false;
+    items.forEach(x=>(x.area==="ideas"?ideasList:gamesList).append(cardFor(x)));
+    $("cloudFilterCount").textContent=items.length+" élément(s) affiché(s) sur "+own.length;
+  }
 }
 async function refresh(){
   $("cloudRefresh").disabled=true;say("Chargement de ton espace cloud…");
