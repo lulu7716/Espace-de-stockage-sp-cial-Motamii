@@ -119,6 +119,7 @@ export default {
         const payload = await verifyDownloadToken(url.searchParams.get("token"), env.DOWNLOAD_SIGNING_SECRET);
         const rangeHeader = request.headers.get("range");
         let range = null;
+        let totalSize = null;
         let status = 200;
         if (rangeHeader) {
           const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
@@ -128,6 +129,7 @@ export default {
           const total = await env.MOTAMII_BUCKET.head(payload.key);
           if (!total) throw new HttpError("Fichier absent du stockage.", 404);
           const size = total.size;
+          totalSize = size;
           let start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
           let end = match[2] && match[1] ? Number(match[2]) : size - 1;
           if (!match[1] && Number(match[2]) === 0) start = size;
@@ -145,7 +147,7 @@ export default {
         headers.set("etag", object.httpEtag);
         headers.set("content-length", String(range ? range.length : object.size));
         headers.set("accept-ranges", "bytes");
-        if (range) headers.set("content-range", "bytes " + range.offset + "-" + (range.offset + range.length - 1) + "/" + object.size);
+        if (range) headers.set("content-range", "bytes " + range.offset + "-" + (range.offset + range.length - 1) + "/" + totalSize);
         headers.set("cache-control", "private, no-store");
         const filename = cleanFilename(payload.filename);
         const disposition = payload.inline ? "inline" : "attachment";
