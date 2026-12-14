@@ -302,7 +302,12 @@ export async function getCloudFileUrl(item, download = false) {
     throw new Error("Ce fichier cloud est introuvable.");
   }
   await getCloudUser();
-  if (item.storage_provider === "r2") return URL.createObjectURL(await fetchR2Blob(item));
+  if (item.storage_provider === "r2") {
+    const response = await workerRequest("/download-token?item=" + encodeURIComponent(item.id) + "&inline=" + (download ? "0" : "1"));
+    const result = await response.json();
+    if (!result?.url) throw new Error("Lien temporaire de téléchargement indisponible.");
+    return result.url;
+  }
   const options = download ? { download: String(item.name || "fichier").slice(0, 180) } : {};
   const { data, error } = await getCloudClient().storage.from(BUCKET)
     .createSignedUrl(item.storage_path, 600, options);
