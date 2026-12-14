@@ -190,8 +190,8 @@ function cardFor(item, options={}) {
   if(item.kind==="file") {
     if(isPreviewable(item)) actions.append(makeButton("Aperçu",async()=>showCloudPreview(item)));
     actions.append(makeButton("Télécharger",async()=>{
-      try{const blob=await downloadCloudFile(item);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=item.name||"fichier";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-      catch(e){say("Téléchargement impossible : "+e.message);}
+      try{say("Vérification et téléchargement de "+(item.name||"fichier")+"…");const blob=await downloadCloudFile(item);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=item.name||"fichier";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);say("Copie téléchargée et taille vérifiée : "+(item.name||"fichier"));}
+      catch(e){say("Téléchargement non validé : "+e.message);}
     }));
   }
   if(!options.readOnly){
@@ -244,6 +244,24 @@ async function refresh(){
 }
 ["cloudSearch","cloudCategoryFilter","cloudSort"].forEach(id=>$(id).addEventListener(id==="cloudSearch"?"input":"change",renderCloudItems));
 $("cloudRefresh").addEventListener("click",refresh);
+$("cloudBackupExport").addEventListener("click",()=>{
+  try{
+    const own=allCloudItems.filter(x=>x.user_id===currentUserId);
+    const backup={
+      format:"motamii-backup-manifest-v1",
+      exported_at:new Date().toISOString(),
+      account_id:currentUserId,
+      warning:"Ce fichier contient les notes et l'inventaire. Les fichiers binaires doivent être téléchargés séparément depuis Motamii.",
+      notes:own.filter(x=>x.kind==="note").map(x=>({name:x.name,folder:x.folder,area:x.area,category:x.category,note_content:x.note_content,created_at:x.created_at,updated_at:x.updated_at})),
+      files:own.filter(x=>x.kind==="file").map(x=>({name:x.name,folder:x.folder,area:x.area,category:x.category,mime_type:x.mime_type,size_bytes:x.size_bytes,created_at:x.created_at}))
+    };
+    const blob=new Blob([JSON.stringify(backup,null,2)],{type:"application/json"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");a.href=url;a.download="motamii-sauvegarde-"+new Date().toISOString().slice(0,10)+".json";a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    $("cloudBackupStatus").textContent=backup.notes.length+" note(s) et "+backup.files.length+" fiche(s) exportées. Télécharge aussi séparément le contenu des fichiers.";
+  }catch(error){$("cloudBackupStatus").textContent="Export impossible : "+error.message;}
+});
 $("copyShareCode").addEventListener("click",async()=>{const code=$("myShareCode").textContent;if(!code||code==="Chargement…"||code==="Code indisponible")return;try{await navigator.clipboard.writeText(code);say("Code Motamii copié. Partage-le uniquement avec ton ami.");}catch{say("Copie automatique indisponible. Sélectionne le code pour le copier.");}});
 function updateCloudFileSummary() {
   const files=Array.from($("cloudFile").files||[]);
