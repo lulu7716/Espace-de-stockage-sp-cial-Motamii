@@ -383,10 +383,11 @@ function updateCloudFileSummary() {
 $("cloudFile").addEventListener("change",updateCloudFileSummary);
 $("cloudFileForm").addEventListener("submit",async e=>{
   e.preventDefault();const files=Array.from($("cloudFile").files||[]);if(!files.length)return;
-  const button=e.submitter;button.disabled=true;
+  const button=e.submitter;
   const area=$("cloudFileArea").value,folder=$("cloudFileFolder").value.trim()||"Général";
   const largeForFree=files.filter(file=>file.size>50*1024*1024);
   if(largeForFree.length && !confirm(largeForFree.length+" fichier(s) dépassent 50 Mo. La limite par fichier du forfait gratuit Supabase est généralement de 50 Mo ; ton projet peut avoir une limite différente selon son offre et ses réglages. Continuer quand même ?"))return;
+  button.disabled=true;
   let completed=0,failed=[],failedFiles=[];
   try {
     for(const file of files) {
