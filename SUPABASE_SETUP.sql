@@ -103,3 +103,9 @@ create policy "Users can delete their own Motamii files"
 alter table public.motamii_items add column if not exists area text not null default 'games';
 alter table public.motamii_items drop constraint if exists motamii_items_area_check;
 alter table public.motamii_items add constraint motamii_items_area_check check (area in ('ideas', 'games'));
+
+
+-- Catégories de bibliothèque : migration sans perte.
+alter table public.motamii_items add column if not exists category text not null default 'other';
+alter table public.motamii_items drop constraint if exists motamii_items_category_check;
+alter table public.motamii_items add constraint motamii_items_category_check check (category in ('game','scratch','image','audio','video','texture','document','archive','other'));
