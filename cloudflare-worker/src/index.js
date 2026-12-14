@@ -101,7 +101,10 @@ async function readLimitedBody(request, maxBytes) {
 }
 
 function cleanFilename(value) {
-  return String(value || "fichier").split("").map(char => char.charCodeAt(0) === 13 || char.charCodeAt(0) === 10 || char === '"' || char.charCodeAt(0) === 92 ? "_" : char).join("").slice(0, 120) || "fichier";
+  return String(value || "fichier").normalize("NFKC").replace(/[\u0000-\u001f\u007f"\\/]/g, "_").slice(0, 120) || "fichier";
+}
+function asciiFilename(value) {
+  return cleanFilename(value).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._ -]/g, "_").slice(0, 120) || "fichier";
 }
 function encodeBase64Url(bytes) {
   let binary = "";
@@ -197,13 +200,14 @@ export default {
         if (range) headers.set("content-range", "bytes " + range.offset + "-" + (range.offset + range.length - 1) + "/" + totalSize);
         headers.set("cache-control", "private, no-store");
         const filename = cleanFilename(payload.filename);
+        const fallbackFilename = asciiFilename(filename);
         const safeInlineTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]);
         const storedType = (headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
         const allowInline = payload.inline === true && safeInlineTypes.has(storedType);
         headers.set("content-type", allowInline ? storedType : "application/octet-stream");
         headers.set("x-content-type-options", "nosniff");
         const disposition = allowInline ? "inline" : "attachment";
-        headers.set("content-disposition", disposition + '; filename="' + filename + '" ; filename*=UTF-8\'\'' + encodeURIComponent(filename));
+        headers.set("content-disposition", disposition + '; filename="' + fallbackFilename + '"; filename*=UTF-8\\'\\'' + encodeURIComponent(filename));
         headers.set("access-control-allow-origin", origin);
         headers.set("vary", "Origin");
         return new Response(object.body, { status, headers });
