@@ -17,30 +17,6 @@ button,input,textarea{font:inherit}button{cursor:pointer}.shell{max-width:1180px
 dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius:19px;background:#131c32;color:var(--text);padding:0;box-shadow:0 25px 100px #000a}dialog::backdrop{background:#030712bb;backdrop-filter:blur(5px)}.modal{padding:23px}.modal h2{margin:0 0 6px}.modal p{margin:0 0 18px;color:var(--muted);font-size:13px}.field{display:block;margin:13px 0 6px;color:#c5d0e5;font-size:13px}.modal input,.modal textarea{width:100%;padding:11px 12px;background:#0d1528;border:1px solid var(--line);border-radius:10px;color:var(--text);outline:none}.modal textarea{min-height:95px;resize:vertical}#previewContent img,#previewContent video,#previewContent iframe{display:block;width:100%;max-height:65vh;min-height:240px;object-fit:contain;border:0;border-radius:12px;background:#080d19}#previewContent audio{width:100%}.modalactions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}.secondary{background:#202c47;color:var(--text);border:1px solid #354462;border-radius:11px;padding:11px 15px}.primary.small{padding:11px 15px}
 .cloud-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}.cloud-space{min-width:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:#0e172a}.cloud-space h3{margin:5px 0}.cloud-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:12px}@media(max-width:760px){.cloud-columns{grid-template-columns:1fr}}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{align-items:start;flex-direction:column}.stats{gap:8px}.stat{padding:13px}.stat strong{font-size:21px}}@media(max-width:500px){.shell{padding:19px 14px 40px}.grid{grid-template-columns:1fr}.toolbar{flex-wrap:wrap}.search{flex-basis:100%}.filter{flex:1;min-width:0}.resultline{align-items:flex-start}.local{font-size:10px}.top{margin-bottom:26px}}
 
-/* Cartes d’ajout cloud */
-.cloud-add-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0 22px;align-items:stretch}
-.cloud-add-card{padding:22px;border:1px solid #344563;border-radius:20px;background:linear-gradient(155deg,#1b2945,#111a2e 72%);box-shadow:0 12px 32px #02081735;min-width:0}
-.cloud-add-head{display:flex;align-items:center;gap:13px;margin-bottom:18px}
-.cloud-add-icon{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:15px;font-size:23px;background:linear-gradient(140deg,#39336f,#23495a)}
-.cloud-add-head h3{margin:0;font-size:18px;letter-spacing:-.3px}
-.cloud-add-head p{margin:3px 0 0;color:var(--muted);font-size:12px}
-.cloud-add-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.cloud-add-field{display:flex;flex-direction:column;gap:6px;min-width:0}
-.cloud-add-field.full{grid-column:1/-1}
-.cloud-add-field label{font-size:12px;color:#c5d0e5;font-weight:700}
-.cloud-add-card select,.cloud-add-card input:not([type=file]),.cloud-add-card textarea{width:100%;min-width:0;padding:11px 12px;background:#0c1528;border:1px solid #354563;border-radius:11px;color:var(--text);outline:none}
-.cloud-add-card select:focus,.cloud-add-card input:focus,.cloud-add-card textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #54d8e81c}
-.cloud-file-picker{display:block;padding:18px;border:1px dashed #647ba4;border-radius:14px;background:#101d33;text-align:center;cursor:pointer;transition:.18s}
-.cloud-file-picker:hover{border-color:var(--cyan);background:#14283b}
-.cloud-file-picker strong{display:block;font-size:14px}
-.cloud-file-picker span{display:block;color:var(--muted);font-size:12px;margin-top:4px}
-.cloud-file-picker input{display:block;width:100%;margin-top:12px;color:var(--muted);font-size:12px}
-.cloud-add-help{color:var(--muted);font-size:11px;line-height:1.55;margin:10px 0 0}
-.cloud-add-submit{width:100%;margin-top:15px;padding:13px 16px}
-.cloud-add-status{font-size:12px;color:var(--cyan);min-height:18px;margin-top:8px}
-.cloud-add-card textarea{resize:vertical;min-height:125px}
-@media(max-width:700px){.cloud-add-grid{grid-template-columns:1fr}.cloud-add-card{padding:18px}}
-@media(max-width:420px){.cloud-add-fields{grid-template-columns:1fr}.cloud-add-field.full{grid-column:auto}}
 </style>
 </head>
 <body>
@@ -64,34 +40,14 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
     <div><div class="eyebrow">Synchronisation en ligne</div><h2 style="margin:5px 0">Mon espace cloud</h2><p style="margin:0;color:var(--muted)">Tes fichiers en ligne, séparés du stockage de cet appareil.</p></div>
     <button class="secondary" id="cloudRefresh" type="button">Actualiser</button>
   </div>
-  <div id="cloudMessage" role="status" aria-live="polite" style="margin:14px 0;color:var(  <section class="cloud-add-grid" aria-label="Ajouter du contenu">
-    <form id="cloudFileForm" class="cloud-add-card">
-      <div class="cloud-add-head"><div class="cloud-add-icon">📤</div><div><h3>Ajouter un fichier</h3><p>Envoie tes documents et ressources dans ton espace.</p></div></div>
-      <div class="cloud-add-fields">
-        <div class="cloud-add-field"><label for="cloudFileArea">Destination</label><select id="cloudFileArea"><option value="games">🎮 Fichiers de jeux</option><option value="ideas">💡 Espace Idées</option></select></div>
-        <div class="cloud-add-field"><label for="cloudFileCategory">Type de fichier</label><select id="cloudFileCategory"><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select></div>
-        <div class="cloud-add-field full"><label for="cloudFile">Fichier à ajouter</label><div class="cloud-file-picker"><strong>☁️ Choisis tes fichiers</strong><span>Tu peux en sélectionner plusieurs à la fois.</span><input id="cloudFile" type="file" multiple required></div></div>
-      </div>
-      <div id="cloudFileSummary" class="cloud-add-status" aria-live="polite">Aucun fichier sélectionné.</div>
-      <p class="cloud-add-help">Envoi un par un. Limite Motamii : 50 Mio par fichier. Motamii ne possède pas encore d’antivirus : ajoute uniquement des fichiers provenant de personnes de confiance.</p>
-      <div id="cloudUploadProgress" class="cloud-add-status" role="status" aria-live="polite"></div>
-      <button class="primary cloud-add-submit" type="submit">↑ Envoyer dans le cloud</button>
-      <button class="secondary" id="cloudUploadStop" type="button" disabled style="width:100%;margin-top:8px">Arrêter après le fichier en cours</button>
+  <div id="cloudMessage" role="status" aria-live="polite" style="margin:14px 0;color:var(  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:14px 0">
+    <form id="cloudFileForm" class="stat" style="padding:14px">
+      <strong>Ajouter un fichier</strong>
+      <label for="cloudFileArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudFileArea" class="filter" style="width:100%"><option value="games">Fichiers de jeux</option><option value="ideas">Espace Idées</option></select><label for="cloudFileCategory">Catégorie</label><select id="cloudFileCategory" class="filter"><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><label for="cloudFile" style="display:block;margin:10px 0 5px">Photo ou fichier</label>
+      <input id="cloudFile" type="file" multiple required style="max-width:100%"><div id="cloudFileSummary" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:6px">Les fichiers sont envoyés un par un pour limiter la charge. Les fichiers de plus de 6 Mo utilisent un envoi par morceaux avec reprise si la connexion coupe. Pour éviter les envois qui risquent d'être facturés, Motamii bloque les fichiers cloud de plus de 50 Mio. Les fichiers plus gros peuvent rester dans ton stockage local si ton appareil le permet. Motamii ne possède pas encore d’antivirus : n’ajoute et n’ouvre que des fichiers provenant de personnes de confiance. Les aperçus sont réservés aux images classiques ; les autres formats doivent être téléchargés puis vérifiés avec la protection de ton appareil.</div><div id="cloudUploadProgress" class="meta" role="status" aria-live="polite" style="margin-top:8px"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="primary small" type="submit">Envoyer dans le cloud</button><button class="secondary small" id="cloudUploadStop" type="button" disabled>Arrêter après le fichier en cours</button></div>
     </form>
-    <form id="cloudNoteForm" class="cloud-add-card">
-      <div class="cloud-add-head"><div class="cloud-add-icon">📝</div><div><h3>Ajouter une note</h3><p>Garde une idée, un rappel ou un texte important.</p></div></div>
-      <div class="cloud-add-fields">
-        <div class="cloud-add-field"><label for="cloudNoteArea">Destination</label><select id="cloudNoteArea"><option value="ideas">💡 Espace Idées</option><option value="games">🎮 Fichiers de jeux</option></select></div>
-        <div class="cloud-add-field"><label for="cloudNoteCategory">Catégorie</label><select id="cloudNoteCategory"><option value="document">Document / texte</option><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select></div>
-        <div class="cloud-add-field full"><label for="cloudNoteName">Titre de la note</label><input id="cloudNoteName" maxlength="180" required placeholder="Ex. Une idée pour mon prochain jeu…"></div>
-        <div class="cloud-add-field full"><label for="cloudNoteText">Ton contenu</label><textarea id="cloudNoteText" maxlength="5000" required rows="5" placeholder="Écris ton texte ici…"></textarea></div>
-      </div>
-      <p class="cloud-add-help">Ta note sera enregistrée dans le dossier Général. Tu pourras ensuite la déplacer avec le menu ⋯ de sa carte.</p>
-      <button class="primary cloud-add-submit" type="submit">✓ Enregistrer ma note</button>
-      <div class="cloud-add-status" id="cloudNoteStatus" role="status" aria-live="polite"></div>
-    </form>
-  </section>
-  <dialog id="writingPageDialog" class="modal" style="width:96vw;max-width:1200px;height:94vh;max-height:94vh;padding:14px;overflow:auto">
+    <dialog id="writingPageDialog" class="modal" style="width:96vw;max-width:1200px;height:94vh;max-height:94vh;padding:14px;overflow:auto">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px"><div><h2 style="margin:0">✍️ Motamii Écriture</h2><p class="meta" style="margin:4px 0 0">Ta grande page blanche</p></div><button type="button" class="secondary" id="writingCloseBtn">Fermer</button></div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><input id="writingTitle" maxlength="180" placeholder="Titre de ta page" style="flex:1;min-width:180px"><select id="writingArea" class="filter"><option value="ideas">Espace Idées</option><option value="games">Fichiers de jeux</option></select></div>
 <div role="toolbar" aria-label="Outils d’écriture" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:12px;margin-bottom:10px">
@@ -105,7 +61,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
 <div id="writingCanvas" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Page blanche d’écriture" style="background:#fff;color:#202124;min-height:55vh;padding:38px;max-width:850px;margin:0 auto;border:1px solid #d5d9df;border-radius:4px;box-shadow:0 2px 12px #00000012;outline:none;line-height:1.65;font-family:Arial,sans-serif;font-size:16px;overflow-wrap:anywhere"></div>
 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px"><span id="writingStatus" class="meta">Ta page sera enregistrée dans ton espace cloud comme une note.</span><button type="button" class="primary" id="writingSaveBtn">Enregistrer dans Motamii</button></div>
 </dialog>
-  <dialog id="drawingPageDialog" class="modal" style="width:96vw;max-width:1300px;height:94vh;max-height:94vh;padding:14px;overflow:auto">
+<dialog id="drawingPageDialog" class="modal" style="width:96vw;max-width:1300px;height:94vh;max-height:94vh;padding:14px;overflow:auto">
 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px"><div><h2 style="margin:0">🎨 Motamii Dessin</h2><p class="meta" style="margin:4px 0 0">Un atelier de dessin complet</p></div><button type="button" class="secondary" id="drawingCloseBtn">Fermer</button></div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
 <input id="drawingTitle" maxlength="150" placeholder="Nom de ton dessin" style="flex:1;min-width:180px">
@@ -123,13 +79,6 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
 <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
 <strong>Couleurs rapides</strong><button type="button" class="secondary small" data-draw-color="#202124">⚫</button><button type="button" class="secondary small" data-draw-color="#e53935">🔴</button><button type="button" class="secondary small" data-draw-color="#fb8c00">🟠</button><button type="button" class="secondary small" data-draw-color="#fdd835">🟡</button><button type="button" class="secondary small" data-draw-color="#43a047">🟢</button><button type="button" class="secondary small" data-draw-color="#1e88e5">🔵</button><button type="button" class="secondary small" data-draw-color="#8e24aa">🟣</button><button type="button" class="secondary small" data-draw-color="#ffffff">⚪</button>
 <span style="flex:1"></span><button type="button" class="secondary small" id="drawingUndoBtn">↶ Annuler</button><button type="button" class="secondary small" id="drawingRedoBtn">↷ Rétablir</button><button type="button" class="secondary small" id="drawingClearBtn">🗑️ Tout effacer</button><button type="button" class="secondary small" id="drawingDownloadBtn">⬇️ Télécharger PNG</button>
-</div>
-<div style="background:#e8ebef;padding:8px;border-radius:12px;overflow:auto">
-<canvas id="drawingCanvas" width="1600" height="1000" aria-label="Grande feuille blanche pour dessiner" style="display:block;width:100%;height:auto;max-width:100%;touch-action:none;background:#fff;border:1px solid #cbd0d8;border-radius:4px;cursor:crosshair"></canvas>
-</div>
-<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px"><span id="drawingStatus" class="meta" role="status" aria-live="polite">Choisis un outil et dessine avec la souris, le doigt ou un stylet.</span><button type="button" class="primary" id="drawingSaveBtn">Enregistrer dans Motamii</button></div>
-</dialog>
-="drawingUndoBtn">↶ Annuler</button><button type="button" class="secondary small" id="drawingRedoBtn">↷ Rétablir</button><button type="button" class="secondary small" id="drawingClearBtn">🗑️ Tout effacer</button><button type="button" class="secondary small" id="drawingDownloadBtn">⬇️ Télécharger PNG</button>
 </div>
 <div style="background:#e8ebef;padding:8px;border-radius:12px;overflow:auto">
 <canvas id="drawingCanvas" width="1600" height="1000" aria-label="Grande feuille blanche pour dessiner" style="display:block;width:100%;height:auto;max-width:100%;touch-action:none;background:#fff;border:1px solid #cbd0d8;border-radius:4px;cursor:crosshair"></canvas>
