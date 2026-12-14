@@ -91,6 +91,12 @@ export default {
         headers.set("access-control-allow-origin", origin);
         return new Response(object.body, { headers });
       }
+      if (url.pathname === "/objects/orphan" && request.method === "DELETE") {
+        const key = request.headers.get("x-motamii-key") || "";
+        assertUploadKey(key, auth);
+        await env.MOTAMII_BUCKET.delete(key);
+        return reply({ ok: true }, 200, origin);
+      }
       if (url.pathname === "/objects" && request.method === "DELETE") {
         const item = await readItem(request.headers.get("x-motamii-item"), auth, env);
         if (!item || item.user_id !== auth.id || item.kind !== "file" || item.storage_provider !== "r2" || !item.deleted_at) {
