@@ -43,7 +43,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
   <section class="cloud-space" style="margin:14px 0;padding:14px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
       <div><strong>📁 Mes dossiers</strong><p class="meta" style="margin:5px 0 0">Tes dossiers restent enregistrés, même lorsqu'ils sont vides.</p></div>
-      <button class="primary small" id="cloudCreateFolder" type="button">+ Créer un dossier</button>
+      <button class="primary small" id="cloudCreateFolder" type="button">+ Créer un dossier</button><button class="secondary small" id="openWritingPageBtn" type="button">✍️ Nouvelle page d’écriture</button>
     </div>
     <div id="cloudFolderList" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><span class="meta">Chargement des dossiers…</span></div>
   </section>
@@ -54,7 +54,21 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
       <input id="cloudFile" type="file" multiple required style="max-width:100%"><div id="cloudFileSummary" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:6px">Les fichiers sont envoyés un par un pour limiter la charge. Les fichiers de plus de 6 Mo utilisent un envoi par morceaux avec reprise si la connexion coupe. Pour éviter les envois qui risquent d'être facturés, Motamii bloque les fichiers cloud de plus de 50 Mio. Les fichiers plus gros peuvent rester dans ton stockage local si ton appareil le permet. Motamii ne possède pas encore d’antivirus : n’ajoute et n’ouvre que des fichiers provenant de personnes de confiance. Les aperçus sont réservés aux images classiques ; les autres formats doivent être téléchargés puis vérifiés avec la protection de ton appareil.</div><div id="cloudUploadProgress" class="meta" role="status" aria-live="polite" style="margin-top:8px"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="primary small" type="submit">Envoyer dans le cloud</button><button class="secondary small" id="cloudUploadStop" type="button" disabled>Arrêter après le fichier en cours</button></div>
     </form>
-    <form id="cloudNoteForm" class="stat" style="padding:14px">
+    <dialog id="writingPageDialog" class="modal" style="width:96vw;max-width:1200px;height:94vh;max-height:94vh;padding:14px;overflow:auto">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px"><div><h2 style="margin:0">✍️ Motamii Écriture</h2><p class="meta" style="margin:4px 0 0">Ta grande page blanche</p></div><button type="button" class="secondary" id="writingCloseBtn">Fermer</button></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><input id="writingTitle" maxlength="180" placeholder="Titre de ta page" style="flex:1;min-width:180px"><select id="writingArea" class="filter"><option value="ideas">Espace Idées</option><option value="games">Fichiers de jeux</option></select></div>
+<div role="toolbar" aria-label="Outils d’écriture" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:12px;margin-bottom:10px">
+<button type="button" class="secondary small" data-edit="bold"><b>G</b></button><button type="button" class="secondary small" data-edit="italic"><i>I</i></button><button type="button" class="secondary small" data-edit="underline"><u>S</u></button><button type="button" class="secondary small" data-edit="strikeThrough"><s>ABC</s></button>
+<select id="writingFont" class="filter" aria-label="Police"><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Verdana">Verdana</option><option value="Courier New">Courier</option><option value="Trebuchet MS">Trebuchet</option></select>
+<select id="writingSize" class="filter" aria-label="Taille"><option value="2">Petit</option><option value="3" selected>Normal</option><option value="4">Grand</option><option value="5">Très grand</option><option value="6">Titre</option></select>
+<label class="secondary small" style="display:flex;align-items:center;gap:5px">Texte <input id="writingColor" type="color" value="#202124" aria-label="Couleur du texte" style="width:28px;height:26px;padding:0;border:0"></label>
+<label class="secondary small" style="display:flex;align-items:center;gap:5px">Surligner <input id="writingHighlight" type="color" value="#fff29a" aria-label="Couleur du surlignage" style="width:28px;height:26px;padding:0;border:0"></label>
+<button type="button" class="secondary small" data-edit="justifyLeft">Gauche</button><button type="button" class="secondary small" data-edit="justifyCenter">Centrer</button><button type="button" class="secondary small" data-edit="justifyRight">Droite</button><button type="button" class="secondary small" data-edit="insertUnorderedList">• Liste</button><button type="button" class="secondary small" data-edit="insertOrderedList">1. Liste</button><button type="button" class="secondary small" data-edit="undo">↶</button><button type="button" class="secondary small" data-edit="redo">↷</button>
+</div>
+<div id="writingCanvas" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Page blanche d’écriture" style="background:#fff;color:#202124;min-height:55vh;padding:38px;max-width:850px;margin:0 auto;border:1px solid #d5d9df;border-radius:4px;box-shadow:0 2px 12px #00000012;outline:none;line-height:1.65;font-family:Arial,sans-serif;font-size:16px;overflow-wrap:anywhere"></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px"><span id="writingStatus" class="meta">Ta page sera enregistrée dans ton espace cloud comme une note.</span><button type="button" class="primary" id="writingSaveBtn">Enregistrer dans Motamii</button></div>
+</dialog>
+<form id="cloudNoteForm" class="stat" style="padding:14px">
       <strong>Ajouter une note</strong>
       <label for="cloudNoteArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudNoteArea" class="filter" style="width:100%"><option value="ideas">Espace Idées</option><option value="games">Fichiers de jeux</option></select><label for="cloudNoteCategory">Catégorie</label><select id="cloudNoteCategory" class="filter"><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><label for="cloudNoteName" style="display:block;margin:10px 0 5px">Titre</label>
       <input id="cloudNoteName" maxlength="180" required placeholder="Titre de la note" style="width:100%">
@@ -205,13 +219,39 @@ function openMoveItemDialog(item){
   move.addEventListener("click",async()=>{const [area,...parts]=select.value.split("|");const folder=parts.join("|");move.disabled=true;try{await updateCloudItem(item.id,{area,folder});dialog.close();say("Élément déplacé dans « "+folder+" ».");await refresh();}catch(error){say("Déplacement impossible : "+error.message);move.disabled=false;}});
   actions.append(cancel,move);dialog.append(title,info,select,actions);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
 }
+function sanitizeWritingContent(html){
+ const parsed=new DOMParser().parseFromString("<body>"+String(html)+"</body>","text/html");
+ const allowed=new Set(["P","DIV","BR","STRONG","B","EM","I","U","S","UL","OL","LI","H1","H2","H3","BLOCKQUOTE","SPAN"]);
+ const styleProps=["color","background-color","font-size","font-family","text-align","font-weight","font-style","text-decoration"];
+ function clean(node){
+  if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.nodeValue||"");
+  if(node.nodeType!==Node.ELEMENT_NODE)return document.createDocumentFragment();
+  if(["SCRIPT","STYLE","IFRAME","OBJECT","SVG","MATH","VIDEO","AUDIO"].includes(node.tagName))return document.createDocumentFragment();
+  const frag=document.createDocumentFragment(),target=allowed.has(node.tagName)?document.createElement(node.tagName.toLowerCase()):null,parent=target||frag;
+  if(target&&node.hasAttribute("style")){
+   const safe=[];
+   for(const prop of styleProps){const value=node.style.getPropertyValue(prop).trim();if(!value||/url\s*\(|expression|[<>]/i.test(value))continue;
+    if((prop==="color"||prop==="background-color")&&/^(#[0-9a-f]{3,8}|rgba?\([\d.,%\s]+\)|[a-z]{1,24})$/i.test(value))safe.push(prop+":"+value);
+    else if(prop==="font-size"&&/^(\d{1,2}(\.\d+)?(px|pt|em|rem|%)?)$/i.test(value))safe.push(prop+":"+value);
+    else if(prop==="font-family"&&/^[a-z0-9 ,"'_-]{1,60}$/i.test(value))safe.push(prop+":"+value);
+    else if(prop==="text-align"&&/^(left|right|center|justify)$/i.test(value))safe.push(prop+":"+value);
+    else if(prop==="font-weight"&&/^(normal|bold|[1-9]00)$/i.test(value))safe.push(prop+":"+value);
+    else if(prop==="font-style"&&/^(normal|italic|oblique)$/i.test(value))safe.push(prop+":"+value);
+    else if(prop==="text-decoration"&&/^(none|underline|line-through)$/i.test(value))safe.push(prop+":"+value);
+   }
+   if(safe.length)target.setAttribute("style",safe.join(";"));
+  }
+  for(const child of node.childNodes)parent.append(clean(child));return target||frag;
+ }
+ const out=document.createElement("div");for(const child of parsed.body.childNodes)out.append(clean(child));return out;
+}
 function cardFor(item, options={}) {
   const card=document.createElement("article"); card.className="stat"; card.style.padding="14px";
   const title=document.createElement("strong"); title.textContent=item.name || "Sans titre"; card.append(title);
   const meta=document.createElement("p"); meta.style.color="var(--muted)"; meta.style.fontSize="12px";
   const date=item.created_at?new Date(item.created_at).toLocaleDateString("fr-FR"):"";
   meta.textContent=categoryLabel(item.category)+" · "+(item.folder||"Général")+" · "+(item.kind==="file"?"Fichier · "+formatBytes(item.size_bytes||0):"Note")+(options.readOnly?" · Partagé avec toi":"")+(options.trash?" · Dans la corbeille":"")+(date?" · "+date:""); card.append(meta);
-  if(item.kind==="note"){const body=document.createElement("p");body.style.whiteSpace="pre-wrap";body.textContent=item.note_content||"";card.append(body);}
+  if(item.kind==="note"){const body=document.createElement("div");body.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px";body.append(sanitizeWritingContent(item.note_content||""));card.append(body);}
   const actions=document.createElement("div"); actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px";
   if(item.kind==="file") {
     if(isPreviewable(item)) actions.append(makeButton("Aperçu",async()=>showCloudPreview(item)));
@@ -615,6 +655,26 @@ $("cloudFileForm").addEventListener("submit",async e=>{
     if(!failed.length && !stopCloudUploadRequested) $("cloudUploadProgress").textContent="";
     await refresh();
   } finally {button.disabled=false;stopButton.disabled=true;}
+});
+const writingDialog=$("writingPageDialog"),writingCanvas=$("writingCanvas");
+$("openWritingPageBtn").addEventListener("click",()=>{$("writingTitle").value="";$("writingArea").value=$("cloudNoteArea").value||"ideas";writingCanvas.innerHTML="";$("writingStatus").textContent="Ta page sera enregistrée dans ton espace cloud comme une note.";writingDialog.showModal();writingCanvas.focus();});
+$("writingCloseBtn").addEventListener("click",()=>writingDialog.close());
+writingDialog.addEventListener("click",e=>{if(e.target===writingDialog)writingDialog.close();});
+writingDialog.querySelectorAll("[data-edit]").forEach(button=>button.addEventListener("mousedown",e=>e.preventDefault()));
+writingDialog.querySelectorAll("[data-edit]").forEach(button=>button.addEventListener("click",()=>{writingCanvas.focus();document.execCommand(button.dataset.edit,false,null);}));
+$("writingFont").addEventListener("change",e=>{writingCanvas.focus();document.execCommand("fontName",false,e.target.value);});
+$("writingSize").addEventListener("change",e=>{writingCanvas.focus();document.execCommand("fontSize",false,e.target.value);});
+$("writingColor").addEventListener("input",e=>{writingCanvas.focus();document.execCommand("foreColor",false,e.target.value);});
+$("writingHighlight").addEventListener("input",e=>{writingCanvas.focus();document.execCommand("hiliteColor",false,e.target.value);});
+$("writingSaveBtn").addEventListener("click",async()=>{
+ const title=$("writingTitle").value.trim(),html=sanitizeWritingContent(writingCanvas.innerHTML).innerHTML;
+ if(!title){$("writingStatus").textContent="Ajoute un titre avant d’enregistrer."; $("writingTitle").focus();return;}
+ if(!writingCanvas.textContent.trim()){$("writingStatus").textContent="Écris quelque chose sur ta page avant de l’enregistrer.";writingCanvas.focus();return;}
+ if(html.length>50000){$("writingStatus").textContent="Cette page est trop longue. Réduis un peu son contenu (limite : 50 000 caractères).";return;}
+ const button=$("writingSaveBtn");button.disabled=true;$("writingStatus").textContent="Enregistrement en cours…";
+ try{await addCloudNote({name:title,folder:"Général",text:html,area:$("writingArea").value,category:"document"});$("writingStatus").textContent="Page enregistrée dans Motamii !";writingDialog.close();await refresh();}
+ catch(error){$("writingStatus").textContent="Enregistrement impossible : "+error.message;}
+ finally{button.disabled=false;}
 });
 $("cloudNoteForm").addEventListener("submit",async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;say("Enregistrement de la note…");
