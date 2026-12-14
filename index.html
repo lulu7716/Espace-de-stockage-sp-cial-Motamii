@@ -34,12 +34,12 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
     <div><div class="eyebrow">Synchronisation en ligne</div><h2 style="margin:5px 0">Mon espace cloud</h2><p style="margin:0;color:var(--muted)">Tes fichiers en ligne, séparés du stockage de cet appareil.</p></div>
     <button class="secondary" id="cloudRefresh" type="button">Actualiser</button>
   </div>
-  <div id="cloudMessage" role="status" aria-live="polite" style="margin:14px 0;color:var(--muted)">Connecte-toi et configure Supabase pour utiliser cet espace.</div>
+  <div id="cloudMessage" role="status" aria-live="polite" style="margin:14px 0;color:var(--muted)">Connecte-toi et configure Supabase pour utiliser cet espace.</div><dialog id="cloudPreviewDialog"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="cloudPreviewTitle">Aperçu</h2><button type="button" class="secondary" id="cloudPreviewClose">Fermer</button></div><div id="cloudPreviewContent" style="margin-top:16px"></div></div></dialog>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:14px 0">
     <form id="cloudFileForm" class="stat" style="padding:14px">
       <strong>Ajouter un fichier</strong>
       <label for="cloudFileArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudFileArea" class="filter" style="width:100%"><option value="games">Fichiers de jeux</option><option value="ideas">Espace Idées</option></select><label for="cloudFile" style="display:block;margin:10px 0 5px">Photo ou fichier</label>
-      <input id="cloudFile" type="file" required style="max-width:100%">
+      <input id="cloudFile" type="file" multiple required style="max-width:100%"><div id="cloudFileSummary" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:6px">Les fichiers de plus de 6 Mo utilisent un envoi par morceaux avec reprise si la connexion coupe.</div><div id="cloudUploadProgress" class="meta" role="status" aria-live="polite" style="margin-top:8px"></div>
       <label for="cloudFileFolder" style="display:block;margin:10px 0 5px">Dossier</label>
       <input id="cloudFileFolder" maxlength="40" value="Général" style="width:100%">
       <button class="primary small" type="submit" style="margin-top:12px">Envoyer dans le cloud</button>
@@ -136,16 +136,58 @@ const makeButton = (label, action) => {
   const b=document.createElement("button"); b.type="button"; b.className="secondary"; b.textContent=label;
   b.addEventListener("click",action); return b;
 };
+function formatBytes(bytes) {
+  if(bytes < 1024) return bytes + " o";
+  if(bytes < 1024*1024) return (bytes/1024).toFixed(1) + " Ko";
+  if(bytes < 1024*1024*1024) return (bytes/1024/1024).toFixed(1) + " Mo";
+  return (bytes/1024/1024/1024).toFixed(2) + " Go";
+}
+function isPreviewable(item) {
+  const type=item.mime_type||"";
+  return type.startsWith("image/") || type==="application/pdf" || type.startsWith("audio/") || type.startsWith("video/");
+}
+let cloudPreviewUrl=null;
+function closeCloudPreview() {
+  if(cloudPreviewUrl) URL.revokeObjectURL(cloudPreviewUrl);
+  cloudPreviewUrl=null;
+  $("cloudPreviewContent").replaceChildren();
+  if($("cloudPreviewDialog").open) $("cloudPreviewDialog").close();
+}
+$("cloudPreviewClose").addEventListener("click",closeCloudPreview);
+$("cloudPreviewDialog").addEventListener("close",()=>{if(cloudPreviewUrl){URL.revokeObjectURL(cloudPreviewUrl);cloudPreviewUrl=null;}});
+async function showCloudPreview(item) {
+  closeCloudPreview();
+  try {
+    say("Chargement de l'aperçu…");
+    const blob=await downloadCloudFile(item);
+    cloudPreviewUrl=URL.createObjectURL(blob);
+    $("cloudPreviewTitle").textContent=item.name;
+    const type=item.mime_type||"";
+    const tag=type==="application/pdf"?"iframe":type.startsWith("image/")?"img":type.startsWith("audio/")?"audio":"video";
+    const node=document.createElement(tag);node.src=cloudPreviewUrl;
+    if(tag==="iframe"){node.title="Aperçu PDF";node.style.cssText="width:100%;height:65vh;border:0";}
+    if(tag==="img"){node.alt=item.name;node.style.cssText="display:block;max-width:100%;max-height:65vh;margin:auto;object-fit:contain";}
+    if(tag==="audio"||tag==="video"){node.controls=true;node.preload="metadata";node.style.width="100%";}
+    $("cloudPreviewContent").replaceChildren(node);
+    $("cloudPreviewDialog").showModal();
+    say("Aperçu prêt.");
+  } catch(error) { say("Aperçu impossible : "+error.message); }
+}
 function cardFor(item) {
   const card=document.createElement("article"); card.className="stat"; card.style.padding="14px";
   const title=document.createElement("strong"); title.textContent=item.name || "Sans titre"; card.append(title);
-  const meta=document.createElement("p"); meta.style.color="var(--muted)"; meta.textContent=(item.folder||"Général")+" · "+(item.kind==="file"?"Fichier":"Note"); card.append(meta);
+  const meta=document.createElement("p"); meta.style.color="var(--muted)"; meta.style.fontSize="12px";
+  const date=item.created_at?new Date(item.created_at).toLocaleDateString("fr-FR"):"";
+  meta.textContent=(item.folder||"Général")+" · "+(item.kind==="file"?"Fichier · "+formatBytes(item.size_bytes||0):"Note")+(date?" · "+date:""); card.append(meta);
   if(item.kind==="note"){const body=document.createElement("p");body.style.whiteSpace="pre-wrap";body.textContent=item.note_content||"";card.append(body);}
   const actions=document.createElement("div"); actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px";
-  if(item.kind==="file") actions.append(makeButton("Télécharger",async()=>{
-    try{const blob=await downloadCloudFile(item);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=item.name||"fichier";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-    catch(e){say("Téléchargement impossible : "+e.message);}
-  }));
+  if(item.kind==="file") {
+    if(isPreviewable(item)) actions.append(makeButton("Aperçu",async()=>showCloudPreview(item)));
+    actions.append(makeButton("Télécharger",async()=>{
+      try{const blob=await downloadCloudFile(item);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=item.name||"fichier";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+      catch(e){say("Téléchargement impossible : "+e.message);}
+    }));
+  }
   actions.append(makeButton("Modifier",async()=>{
     const name=prompt("Nouveau nom :",item.name||"");if(name===null||!name.trim())return;
     const folder=prompt("Dossier :",item.folder||"Général");if(folder===null)return;
@@ -166,16 +208,39 @@ async function refresh(){
   finally{$("cloudRefresh").disabled=false;}
 }
 $("cloudRefresh").addEventListener("click",refresh);
+function updateCloudFileSummary() {
+  const files=Array.from($("cloudFile").files||[]);
+  const total=files.reduce((sum,file)=>sum+file.size,0);
+  $("cloudFileSummary").textContent=files.length?files.length+" fichier(s) · "+formatBytes(total)+" au total":"Aucun fichier sélectionné.";
+}
+$("cloudFile").addEventListener("change",updateCloudFileSummary);
 $("cloudFileForm").addEventListener("submit",async e=>{
-  e.preventDefault();const file=$("cloudFile").files[0];if(!file)return;
-  const button=e.submitter;button.disabled=true;say("Envoi du fichier…");
-  try{await addCloudFile({file,name:file.name,folder:$("cloudFileFolder").value.trim()||"Général"});$("cloudFileForm").reset();$("cloudFileFolder").value="Général";await refresh();}
-  catch(err){say("Envoi impossible : "+err.message);}
-  finally{button.disabled=false;}
+  e.preventDefault();const files=Array.from($("cloudFile").files||[]);if(!files.length)return;
+  const button=e.submitter;button.disabled=true;
+  const area=$("cloudFileArea").value,folder=$("cloudFileFolder").value.trim()||"Général";
+  let completed=0,failed=[];
+  try {
+    for(const file of files) {
+      $("cloudUploadProgress").textContent="Envoi de "+file.name+"…";
+      try {
+        await addCloudFile({file,name:file.name,folder,area,onProgress:(sent,total)=>{
+          const percent=total?Math.round(sent/total*100):0;
+          $("cloudUploadProgress").textContent="Envoi de "+file.name+" : "+percent+" %";
+        }});
+        completed++;
+      } catch(error) { failed.push(file.name+" : "+error.message); }
+    }
+    $("cloudFile").value="";
+    updateCloudFileSummary();
+    if(!failed.length){$("cloudFileFolder").value="Général";say(completed+" fichier(s) envoyé(s) dans le cloud.");}
+    else say(completed+" fichier(s) envoyé(s), "+failed.length+" échec(s) : "+failed.join(" | "));
+    $("cloudUploadProgress").textContent="";
+    await refresh();
+  } finally {button.disabled=false;}
 });
 $("cloudNoteForm").addEventListener("submit",async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;say("Enregistrement de la note…");
-  try{await addCloudNote({name:$("cloudNoteName").value.trim(),folder:$("cloudNoteFolder").value.trim()||"Général",text:$("cloudNoteText").value});$("cloudNoteForm").reset();$("cloudNoteFolder").value="Général";await refresh();}
+  try{await addCloudNote({name:$("cloudNoteName").value.trim(),folder:$("cloudNoteFolder").value.trim()||"Général",text:$("cloudNoteText").value,area:$("cloudNoteArea").value});$("cloudNoteForm").reset();$("cloudNoteFolder").value="Général";await refresh();}
   catch(err){say("Enregistrement impossible : "+err.message);}
   finally{button.disabled=false;}
 });
