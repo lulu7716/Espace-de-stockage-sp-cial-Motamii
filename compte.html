@@ -26,7 +26,9 @@
     <input id="password" type="password" autocomplete="current-password" required minlength="8" placeholder="8 caractères minimum">
     <button class="primary" id="submitBtn" type="submit">Se connecter</button>
   </form>
+  <button class="secondary" id="resetBtn" type="button" style="width:100%;margin-top:10px">Mot de passe oublié ?</button>
   <div id="status" class="status" role="status" aria-live="polite">Supabase n'est pas encore configuré. Ouvre « Configuration » plus bas.</div>
+  <button class="secondary" id="logoutBtn" type="button" hidden style="width:100%;margin-top:10px">Se déconnecter de cet appareil</button>
   <div class="settings">
     <details>
       <summary>Configuration Supabase</summary>
@@ -38,7 +40,7 @@
       <button class="secondary" id="saveConfig" type="button" style="width:100%;margin-top:12px">Enregistrer la configuration sur cet appareil</button>
     </details>
   </div>
-  <div class="warning">La création de compte peut nécessiter une confirmation par e-mail. Fais cette configuration avec l'accord d'un parent. Cette page ne synchronise pas encore tes fichiers et ne protège pas encore l'interface principale.</div>
+  <div class="warning">La création de compte peut nécessiter une confirmation par e-mail. Configure Supabase avec un parent. Les fichiers cloud sont protégés par RLS et le bucket privé ; le stockage local reste distinct.</div>
   <div class="links"><a href="./index.html">← Retour à Motamii</a><a href="./README.md">Guide du projet</a></div>
 </main>
 <script type="module">
@@ -75,7 +77,7 @@ $("authForm").onsubmit=async e=>{
   if(mode==="login"){
    const {error}=await client.auth.signInWithPassword({email,password});
    if(error)throw error;
-   message("Connexion réussie. La liaison avec ton espace de fichiers sera ajoutée dans une prochaine étape.");
+   message("Connexion réussie. Espace cloud accessible depuis Motamii.");$("logoutBtn").hidden=false;
   }else{
    if(password.length<8)throw new Error("Choisis un mot de passe d'au moins 8 caractères.");
    const {data,error}=await client.auth.signUp({email,password});
@@ -86,6 +88,9 @@ $("authForm").onsubmit=async e=>{
  finally{$("submitBtn").disabled=false;$("password").value=""}
 };
 const c=config();if(c.url)$("projectUrl").value=c.url;connect();
+$("resetBtn").onclick=async()=>{if(!client&&!connect())return;const email=$("email").value.trim();if(!email){message("Saisis ton adresse e-mail avant de demander un lien.");$("email").focus();return;}$("resetBtn").disabled=true;try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:new URL("./compte.html",location.href).href});if(error)throw error;message("Si cette adresse possède un compte, un e-mail de réinitialisation va être envoyé.");}catch{message("Demande impossible. Vérifie les réglages Supabase et réessaie.");}finally{$("resetBtn").disabled=false;}};
+$("logoutBtn").onclick=async()=>{if(!client)return;$("logoutBtn").disabled=true;try{const {error}=await client.auth.signOut();if(error)throw error;message("Déconnexion effectuée sur cet appareil.");$("logoutBtn").hidden=true;}catch{message("Déconnexion impossible pour le moment.");}finally{$("logoutBtn").disabled=false;}};
+if(client){client.auth.onAuthStateChange(async()=>{try{const {data,error}=await client.auth.getUser();if(error)throw error;if(data.user){message("Connecté : "+data.user.email);$("logoutBtn").hidden=false;}else{$("logoutBtn").hidden=true;}}catch{$("logoutBtn").hidden=true;}});}
 </script>
 </body>
 </html>
