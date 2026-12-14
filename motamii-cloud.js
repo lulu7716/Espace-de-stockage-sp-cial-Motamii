@@ -179,7 +179,7 @@ export async function getCloudFileUrl(item, download = false) {
   await getCloudUser();
   const options = download ? { download: String(item.name || "fichier").slice(0, 180) } : {};
   const { data, error } = await getCloudClient().storage.from(BUCKET)
-    .createSignedUrl(item.storage_path, 3600, options);
+    .createSignedUrl(item.storage_path, 600, options);
   if (error) throw error;
   if (!data?.signedUrl) throw new Error("Lien temporaire du fichier indisponible.");
   return data.signedUrl;
