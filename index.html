@@ -225,8 +225,7 @@ function cardFor(item, options={}) {
     actions.append(makeButton("⋯",()=>openMoveItemDialog(item)));
     actions.append(makeButton("Modifier",async()=>{
       const name=prompt("Nouveau nom :",item.name||"");if(name===null||!name.trim())return;
-      const folder=prompt("Dossier :",item.folder||"Général");if(folder===null)return;
-      try{await updateCloudItem(item.id,{name:name.trim(),folder:folder.trim()||"Général"});await refresh();}
+      try{await updateCloudItem(item.id,{name:name.trim()});say("Nom modifié.");await refresh();}
       catch(e){say("Modification impossible : "+e.message);}
     }));
     actions.append(makeButton("Placer dans la corbeille",async()=>{
