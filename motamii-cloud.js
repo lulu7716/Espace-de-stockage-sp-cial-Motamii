@@ -39,17 +39,18 @@ export async function listCloudItems() {
   await getCloudUser();
   const { data, error } = await getCloudClient()
     .from("motamii_items")
-    .select("id,kind,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at")
+    .select("id,kind,area,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data || [];
 }
 
-export async function addCloudNote({ name, folder, text }) {
+export async function addCloudNote({ name, folder, text, area = "ideas" }) {
   const user = await getCloudUser();
   const row = {
     user_id: user.id,
     kind: "note",
+    area: area === "games" ? "games" : "ideas",
     name: String(name).slice(0, 180),
     folder: String(folder || "Général").slice(0, 40),
     note_content: String(text).slice(0, 5000)
@@ -61,7 +62,7 @@ export async function addCloudNote({ name, folder, text }) {
   return data;
 }
 
-export async function addCloudFile({ file, name, folder }) {
+export async function addCloudFile({ file, name, folder, area = "games" }) {
   const user = await getCloudUser();
   const path = user.id + "/" + crypto.randomUUID() + "-" + safeFileName(name || file.name);
   const api = getCloudClient();
@@ -73,6 +74,7 @@ export async function addCloudFile({ file, name, folder }) {
   const row = {
     user_id: user.id,
     kind: "file",
+    area: area === "ideas" ? "ideas" : "games",
     name: String(name || file.name).slice(0, 180),
     folder: String(folder || "Général").slice(0, 40),
     mime_type: file.type || "application/octet-stream",
@@ -103,6 +105,7 @@ export async function updateCloudItem(itemId, changes) {
   await getCloudUser();
   const safe = {};
   if (typeof changes.name === "string") safe.name = changes.name.slice(0, 180);
+  if (changes.area === "ideas" || changes.area === "games") safe.area = changes.area;
   if (typeof changes.folder === "string") safe.folder = changes.folder.slice(0, 40) || "Général";
   if (typeof changes.note_content === "string") safe.note_content = changes.note_content.slice(0, 5000);
   safe.updated_at = new Date().toISOString();
