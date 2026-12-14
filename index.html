@@ -322,10 +322,12 @@ $("cloudBackupRestore").addEventListener("click",async()=>{
     const notes=Array.isArray(manifest.notes)?manifest.notes:[];
     const files=Array.isArray(manifest.files)?manifest.files:[];
     if(notes.length+files.length>5000)throw new Error("Cette archive contient trop d'éléments pour une restauration en une seule fois.");
+    const safePart=value=>String(value||"Sans_dossier").replace(/[\\/:*?"<>|]/g,"_").slice(0,80)||"Sans_dossier";
     status.textContent="Vérification de la sauvegarde : "+notes.length+" note(s), "+files.length+" fichier(s)…";
     for(const note of notes){
       try{
-        const path="Notes/"+String(note.area||"ideas")+"/"+String(note.folder||"Général")+"/"+String(note.name||"Note")+"-"+note.id+".txt";
+        if(!note || typeof note.id!=="string" || typeof note.name!=="string")throw new Error("Métadonnées de note invalides.");
+        const path="Notes/"+safePart(note.area)+"/"+safePart(note.folder)+"/"+safePart(note.name)+"-"+note.id+".txt";
         const entry=zip.file(path);
         if(!entry)throw new Error("Contenu de note absent du ZIP.");
         const content=await entry.async("string");
@@ -333,7 +335,6 @@ $("cloudBackupRestore").addEventListener("click",async()=>{
         addedNotes++;
       }catch(error){failures.push("Note "+(note.name||"sans nom")+" : "+error.message);}
     }
-    const safePart=value=>String(value||"Sans_dossier").replace(/[\\/:*?"<>|]/g,"_").slice(0,80)||"Sans_dossier";
     for(const item of files){
       try{
         const originalName=safePart(item.name);
