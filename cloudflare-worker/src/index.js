@@ -38,7 +38,7 @@ async function readItem(itemId, auth, env) {
   if (!/^[0-9a-f-]{36}$/i.test(itemId || "")) return null;
   const url = new URL(env.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/motamii_items");
   url.searchParams.set("id", "eq." + itemId);
-  url.searchParams.set("select", "id,user_id,kind,storage_path,storage_provider,deleted_at");
+  url.searchParams.set("select", "id,user_id,kind,name,storage_path,storage_provider,deleted_at");
   const response = await fetch(url, { headers: { apikey: env.SUPABASE_ANON_KEY, authorization: auth.token } });
   if (!response.ok) throw new HttpError("Vérification des droits impossible.", 502);
   return (await response.json())?.[0] || null;
@@ -55,8 +55,6 @@ function assertMultipart(uploadId, partNumber) {
 
 function cleanFilename(value) {
   return String(value || "fichier").split("").map(char => char.charCodeAt(0) === 13 || char.charCodeAt(0) === 10 || char === '"' || char.charCodeAt(0) === 92 ? "_" : char).join("").slice(0, 120) || "fichier";
-    char === "\\r" || char === "\\n" || char === '"' || char === "\\\\" ? "_" : char
-  ).join("").slice(0, 120) || "fichier";
 }
 function encodeBase64Url(bytes) {
   let binary = "";
