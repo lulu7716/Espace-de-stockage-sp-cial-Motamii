@@ -343,6 +343,16 @@ $("cloudBackupRestore").addEventListener("click",async()=>{
     const manifest=JSON.parse(await manifestEntry.async("string"));
     if(manifest.format!=="motamii-full-backup-v1")throw new Error("Format de sauvegarde non reconnu.");
     if(manifest.account_id!==currentUserId)throw new Error("Cette sauvegarde appartient à un autre compte Motamii. Connecte-toi au compte d'origine.");
+    // Contrôle la taille décompressée annoncée par le ZIP avant d'extraire ses fichiers.
+    const zipExpandedLimit=100*1024*1024;
+    let expandedBytes=0;
+    for(const entry of Object.values(zip.files)){
+      if(entry.dir)continue;
+      const expanded=Number(entry._data?.uncompressedSize);
+      if(!Number.isFinite(expanded)||expanded<0)throw new Error("Archive ZIP invalide ou taille interne illisible.");
+      expandedBytes+=expanded;
+      if(expandedBytes>zipExpandedLimit)throw new Error("Le contenu décompressé de cette archive dépasse 100 Mo. Restauration bloquée pour protéger la mémoire de ton appareil.");
+    }
     const notes=Array.isArray(manifest.notes)?manifest.notes:[];
     const files=Array.isArray(manifest.files)?manifest.files:[];
     if(notes.length+files.length>5000)throw new Error("Cette archive contient trop d'éléments pour une restauration en une seule fois.");
