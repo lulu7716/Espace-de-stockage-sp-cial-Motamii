@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#10172b">
+<title>Compte Motamii</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#131c32;--line:#283653;--text:#f4f7ff;--muted:#9ba9c4;--accent:#8b7cff;--cyan:#54d8e8}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(ellipse at 15% 0%,#25245a 0,transparent 38%),radial-gradient(ellipse at 100% 20%,#123b54 0,transparent 30%),var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}.card{width:min(100%,520px);padding:26px;background:linear-gradient(145deg,#17223b,#111a2e);border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 80px #0005}.brand{font-weight:850;font-size:23px;letter-spacing:-.5px}.brand span{color:var(--cyan)}h1{font-size:25px;margin:20px 0 5px}p,.muted{color:var(--muted);font-size:13px}.tabs{display:flex;gap:8px;margin:20px 0}.tabs button,button{cursor:pointer;border-radius:10px;padding:11px 14px;font:inherit}.tabs button{flex:1;background:#202c47;border:1px solid #354462;color:var(--text)}.tabs button[aria-pressed=true]{background:#37315f;border-color:var(--accent)}label{display:block;margin:13px 0 6px;font-size:13px;color:#c5d0e5}input{width:100%;padding:12px;background:#0d1528;border:1px solid var(--line);border-radius:10px;color:var(--text);font:inherit}input:focus{outline:2px solid var(--accent)}.primary{width:100%;margin-top:18px;border:0;color:#0b1020;font-weight:800;background:linear-gradient(135deg,#a69cff,#65e1eb)}.secondary{background:#202c47;border:1px solid #354462;color:var(--text)}.status{margin-top:15px;padding:12px;border-radius:10px;background:#0d1528;color:#c8d8ef;font-size:13px;overflow-wrap:anywhere}.settings{margin-top:22px;border-top:1px solid var(--line);padding-top:15px}.settings summary{cursor:pointer;font-size:13px;color:#c5d0e5}.warning{padding:11px;border:1px solid #725b36;background:#2c2417;border-radius:10px;color:#f2d9a8;font-size:12px;margin-top:13px}.links{display:flex;justify-content:space-between;gap:12px;margin-top:18px;font-size:13px}.links a{color:#a9dce8}button:disabled{opacity:.55;cursor:not-allowed}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="brand">M<span>otamii</span></div>
+  <h1>Ton espace personnel</h1>
+  <p>Connecte-toi à ton compte ou prépare sa création. La connexion nécessite un projet Supabase configuré.</p>
+  <div class="tabs">
+    <button id="loginTab" type="button" aria-pressed="true">Se connecter</button>
+    <button id="signupTab" type="button" aria-pressed="false">Créer un compte</button>
+  </div>
+  <form id="authForm">
+    <label for="email">Adresse e-mail</label>
+    <input id="email" type="email" autocomplete="email" required maxlength="254" placeholder="toi@exemple.fr">
+    <label for="password">Mot de passe</label>
+    <input id="password" type="password" autocomplete="current-password" required minlength="8" placeholder="8 caractères minimum">
+    <button class="primary" id="submitBtn" type="submit">Se connecter</button>
+  </form>
+  <div id="status" class="status" role="status" aria-live="polite">Supabase n'est pas encore configuré. Ouvre « Configuration » plus bas.</div>
+  <div class="settings">
+    <details>
+      <summary>Configuration Supabase</summary>
+      <p>À remplir avec un parent depuis les paramètres de ton projet Supabase. L'URL et la clé publishable/anon sont des informations publiques prévues pour l'application cliente. Ne colle jamais de clé service_role ni de mot de passe ici.</p>
+      <label for="projectUrl">URL du projet</label>
+      <input id="projectUrl" type="url" placeholder="https://xxxx.supabase.co" autocomplete="url">
+      <label for="publicKey">Clé publique publishable / anon</label>
+      <input id="publicKey" type="password" placeholder="sb_publishable_… ou clé anon" autocomplete="off">
+      <button class="secondary" id="saveConfig" type="button" style="width:100%;margin-top:12px">Enregistrer la configuration sur cet appareil</button>
+    </details>
+  </div>
+  <div class="warning">La création de compte peut nécessiter une confirmation par e-mail. Fais cette configuration avec l'accord d'un parent. Cette page ne synchronise pas encore tes fichiers et ne protège pas encore l'interface principale.</div>
+  <div class="links"><a href="./index.html">← Retour à Motamii</a><a href="./README.md">Guide du projet</a></div>
+</main>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const $=id=>document.getElementById(id);
+let mode="login",client=null;
+const cfgKey="motamii-supabase-public-config";
+function message(text){$("status").textContent=text}
+function config(){try{return JSON.parse(localStorage.getItem(cfgKey)||"{}")}catch{return {}}}
+function connect(){
+ const c=config();
+ if(!c.url||!c.key){client=null;message("Supabase n'est pas encore configuré. Ouvre « Configuration » plus bas.");return false}
+ try{client=createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});message("Configuration chargée. Tu peux te connecter.");return true}
+ catch(e){client=null;message("Configuration invalide : vérifie l'URL et la clé publique.");return false}
+}
+function setMode(next){mode=next;$("loginTab").setAttribute("aria-pressed",String(mode==="login"));$("signupTab").setAttribute("aria-pressed",String(mode==="signup"));$("submitBtn").textContent=mode==="login"?"Se connecter":"Créer mon compte";$("password").autocomplete=mode==="login"?"current-password":"new-password";message(mode==="login"?"Connexion à ton compte Motamii.":"Création de compte : une confirmation par e-mail peut être demandée.")}
+$("loginTab").onclick=()=>setMode("login");
+$("signupTab").onclick=()=>setMode("signup");
+$("saveConfig").onclick=()=>{
+ const url=$("projectUrl").value.trim(),key=$("publicKey").value.trim();
+ if(!/^https:\/\/[a-zA-Z0-9.-]+$/.test(url)||!key){message("Entre une URL Supabase valide et sa clé publique.");return}
+ localStorage.setItem(cfgKey,JSON.stringify({url,key}));
+ $("publicKey").value="";
+ connect();
+};
+$("authForm").onsubmit=async e=>{
+ e.preventDefault();
+ if(!client&&!connect())return;
+ const email=$("email").value.trim(),password=$("password").value;
+ $("submitBtn").disabled=true;
+ try{
+  if(mode==="login"){
+   const {error}=await client.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   message("Connexion réussie. La liaison avec ton espace de fichiers sera ajoutée dans une prochaine étape.");
+  }else{
+   if(password.length<8)throw new Error("Choisis un mot de passe d'au moins 8 caractères.");
+   const {data,error}=await client.auth.signUp({email,password});
+   if(error)throw error;
+   message(data.session?"Compte créé et connecté. La liaison avec les fichiers reste à terminer.":"Demande de création envoyée. Vérifie ta boîte e-mail pour confirmer le compte.");
+  }
+ }catch(err){message(err.message||"Une erreur est survenue. Vérifie la configuration et réessaie.")}
+ finally{$("submitBtn").disabled=false;$("password").value=""}
+};
+const c=config();if(c.url)$("projectUrl").value=c.url;connect();
+</script>
+</body>
+</html>
