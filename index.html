@@ -28,6 +28,37 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
 <section class="grid" id="items" aria-live="polite"></section>
 <div class="notice">ℹ️ Version de départ : tes éléments restent dans le stockage de ce navigateur, sur cet appareil. Ils ne sont pas envoyés sur Internet. Pour un espace synchronisé entre plusieurs appareils avec une vraie connexion protégée, il faudra ensuite ajouter un serveur et un système de comptes.</div>
 </div>
+
+<section class="stat" id="cloudPanel" style="margin-top:24px;padding:20px">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div><div class="eyebrow">Synchronisation en ligne</div><h2 style="margin:5px 0">Mon espace cloud</h2><p style="margin:0;color:var(--muted)">Tes fichiers en ligne, séparés du stockage de cet appareil.</p></div>
+    <button class="secondary" id="cloudRefresh" type="button">Actualiser</button>
+  </div>
+  <div id="cloudMessage" role="status" aria-live="polite" style="margin:14px 0;color:var(--muted)">Connecte-toi et configure Supabase pour utiliser cet espace.</div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:14px 0">
+    <form id="cloudFileForm" class="stat" style="padding:14px">
+      <strong>Ajouter un fichier</strong>
+      <label for="cloudFile" style="display:block;margin:10px 0 5px">Photo ou fichier</label>
+      <input id="cloudFile" type="file" required style="max-width:100%">
+      <label for="cloudFileFolder" style="display:block;margin:10px 0 5px">Dossier</label>
+      <input id="cloudFileFolder" maxlength="40" value="Général" style="width:100%">
+      <button class="primary small" type="submit" style="margin-top:12px">Envoyer dans le cloud</button>
+    </form>
+    <form id="cloudNoteForm" class="stat" style="padding:14px">
+      <strong>Ajouter une note</strong>
+      <label for="cloudNoteName" style="display:block;margin:10px 0 5px">Titre</label>
+      <input id="cloudNoteName" maxlength="180" required placeholder="Titre de la note" style="width:100%">
+      <label for="cloudNoteFolder" style="display:block;margin:10px 0 5px">Dossier</label>
+      <input id="cloudNoteFolder" maxlength="40" value="Général" style="width:100%">
+      <label for="cloudNoteText" style="display:block;margin:10px 0 5px">Contenu</label>
+      <textarea id="cloudNoteText" maxlength="5000" required rows="3" style="width:100%"></textarea>
+      <button class="primary small" type="submit" style="margin-top:12px">Enregistrer la note</button>
+    </form>
+  </div>
+  <div id="cloudItems" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px"></div>
+  <p style="font-size:12px;color:var(--muted);margin-top:14px">Important : le cloud nécessite un projet Supabase configuré et les règles de sécurité installées. Les éléments locaux ne sont pas copiés automatiquement. Chaque compte ne voit que ses propres éléments.</p>
+</section>
+
 <dialog id="addDialog"><form class="modal" id="addForm"><h2 id="dialogTitle">Ajouter à Motamii</h2><p>Choisis un fichier à garder ici ou écris une idée.</p><label class="field" for="kind">Type d'élément</label><select class="filter" id="kind" style="width:100%"><option value="file">Fichier</option><option value="note">Note / idée</option></select><label class="field" for="folderName">Dossier</label><input id="folderName" maxlength="40" placeholder="Général"><div id="fileFields"><label class="field" for="fileInput">Choisir un fichier</label><input id="fileInput" type="file" multiple><div class="dropzone" id="dropZone" tabindex="0" role="button" aria-label="Zone pour déposer des fichiers"><strong>Dépose tes fichiers ici</strong><span>ou utilise le bouton de sélection ci-dessus</span></div><div id="selectedFiles" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:7px">Sélectionne plusieurs fichiers : photos, PDF, vidéos, documents et archives.</div></div><div id="fileEditFields" hidden><label class="field" for="fileNameEdit">Nom du fichier</label><input id="fileNameEdit" maxlength="180"><div class="meta" style="margin-top:7px">Le fichier original reste conservé. Tu modifies seulement son nom d’affichage et son dossier.</div></div><div id="noteFields" hidden><label class="field" for="noteTitle">Titre</label><input id="noteTitle" maxlength="80" placeholder="Ex. Idée de projet"><label class="field" for="noteText">Ton texte</label><textarea id="noteText" maxlength="5000" placeholder="Écris ton idée ici…"></textarea></div><div class="modalactions"><button type="button" class="secondary" id="cancelBtn">Annuler</button><button class="primary small" type="submit">Enregistrer</button></div></form></dialog>
 <dialog id="previewDialog"><div class="modal"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="previewTitle">Aperçu</h2><button type="button" class="secondary" id="closePreview">Fermer</button></div><div id="previewContent" style="margin-top:16px"></div></div></dialog>
 <script>
@@ -91,6 +122,62 @@ try{
   });
  }else{status.textContent="● Compte à configurer"}
 }catch(error){status.textContent="● Compte indisponible";console.warn("Motamii account status:",error)}
+</script>
+
+
+<script type="module">
+import { listCloudItems, addCloudNote, addCloudFile, downloadCloudFile, updateCloudItem, deleteCloudItem } from "./motamii-cloud.js";
+const $ = id => document.getElementById(id);
+const message = $("cloudMessage");
+const list = $("cloudItems");
+const say = text => { message.textContent = text; };
+const makeButton = (label, action) => {
+  const b=document.createElement("button"); b.type="button"; b.className="secondary"; b.textContent=label;
+  b.addEventListener("click",action); return b;
+};
+function cardFor(item) {
+  const card=document.createElement("article"); card.className="stat"; card.style.padding="14px";
+  const title=document.createElement("strong"); title.textContent=item.name || "Sans titre"; card.append(title);
+  const meta=document.createElement("p"); meta.style.color="var(--muted)"; meta.textContent=(item.folder||"Général")+" · "+(item.kind==="file"?"Fichier":"Note"); card.append(meta);
+  if(item.kind==="note"){const body=document.createElement("p");body.style.whiteSpace="pre-wrap";body.textContent=item.note_content||"";card.append(body);}
+  const actions=document.createElement("div"); actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px";
+  if(item.kind==="file") actions.append(makeButton("Télécharger",async()=>{
+    try{const blob=await downloadCloudFile(item);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=item.name||"fichier";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+    catch(e){say("Téléchargement impossible : "+e.message);}
+  }));
+  actions.append(makeButton("Modifier",async()=>{
+    const name=prompt("Nouveau nom :",item.name||"");if(name===null||!name.trim())return;
+    const folder=prompt("Dossier :",item.folder||"Général");if(folder===null)return;
+    try{await updateCloudItem(item.id,{name:name.trim(),folder:folder.trim()||"Général"});await refresh();}
+    catch(e){say("Modification impossible : "+e.message);}
+  }));
+  actions.append(makeButton("Supprimer",async()=>{
+    if(!confirm("Supprimer définitivement « "+(item.name||"cet élément")+" » du cloud ?"))return;
+    try{await deleteCloudItem(item);await refresh();}
+    catch(e){say("Suppression impossible : "+e.message);}
+  }));
+  card.append(actions);return card;
+}
+async function refresh(){
+  $("cloudRefresh").disabled=true;say("Chargement de ton espace cloud…");list.replaceChildren();
+  try{const items=await listCloudItems();items.forEach(item=>list.append(cardFor(item)));say(items.length+" élément(s) dans ton espace cloud.");}
+  catch(e){say("Cloud indisponible : "+e.message+" Vérifie ta connexion, la configuration Supabase et les règles SQL.");}
+  finally{$("cloudRefresh").disabled=false;}
+}
+$("cloudRefresh").addEventListener("click",refresh);
+$("cloudFileForm").addEventListener("submit",async e=>{
+  e.preventDefault();const file=$("cloudFile").files[0];if(!file)return;
+  const button=e.submitter;button.disabled=true;say("Envoi du fichier…");
+  try{await addCloudFile({file,name:file.name,folder:$("cloudFileFolder").value.trim()||"Général"});$("cloudFileForm").reset();$("cloudFileFolder").value="Général";await refresh();}
+  catch(err){say("Envoi impossible : "+err.message);}
+  finally{button.disabled=false;}
+});
+$("cloudNoteForm").addEventListener("submit",async e=>{
+  e.preventDefault();const button=e.submitter;button.disabled=true;say("Enregistrement de la note…");
+  try{await addCloudNote({name:$("cloudNoteName").value.trim(),folder:$("cloudNoteFolder").value.trim()||"Général",text:$("cloudNoteText").value});$("cloudNoteForm").reset();$("cloudNoteFolder").value="Général";await refresh();}
+  catch(err){say("Enregistrement impossible : "+err.message);}
+  finally{button.disabled=false;}
+});
 </script>
 
 </body></html>
