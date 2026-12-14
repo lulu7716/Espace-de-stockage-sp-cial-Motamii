@@ -35,22 +35,28 @@ function safeFileName(name) {
   return String(name || "fichier").normalize("NFKC").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "fichier";
 }
 
+function safeCategory(value) {
+  const allowed = ["game","scratch","image","audio","video","texture","document","archive","other"];
+  return allowed.includes(value) ? value : "other";
+}
+
 export async function listCloudItems() {
   await getCloudUser();
   const { data, error } = await getCloudClient()
     .from("motamii_items")
-    .select("id,kind,area,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at")
+    .select("id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data || [];
 }
 
-export async function addCloudNote({ name, folder, text, area = "ideas" }) {
+export async function addCloudNote({ name, folder, text, area = "ideas", category = "other" }) {
   const user = await getCloudUser();
   const row = {
     user_id: user.id,
     kind: "note",
     area: area === "games" ? "games" : "ideas",
+    category: safeCategory(category),
     name: String(name).slice(0, 180),
     folder: String(folder || "Général").slice(0, 40),
     note_content: String(text).slice(0, 5000)
@@ -102,7 +108,7 @@ async function uploadCloudObject(api, file, path, onProgress) {
   });
 }
 
-export async function addCloudFile({ file, name, folder, area = "games", onProgress }) {
+export async function addCloudFile({ file, name, folder, area = "games", category = "other", onProgress }) {
   const user = await getCloudUser();
   const path = user.id + "/" + crypto.randomUUID() + "-" + safeFileName(name || file.name);
   const api = getCloudClient();
@@ -111,6 +117,7 @@ export async function addCloudFile({ file, name, folder, area = "games", onProgr
     user_id: user.id,
     kind: "file",
     area: area === "ideas" ? "ideas" : "games",
+    category: safeCategory(category),
     name: String(name || file.name).slice(0, 180),
     folder: String(folder || "Général").slice(0, 40),
     mime_type: file.type || "application/octet-stream",
@@ -142,6 +149,7 @@ export async function updateCloudItem(itemId, changes) {
   const safe = {};
   if (typeof changes.name === "string") safe.name = changes.name.slice(0, 180);
   if (changes.area === "ideas" || changes.area === "games") safe.area = changes.area;
+  if (typeof changes.category === "string") safe.category = safeCategory(changes.category);
   if (typeof changes.folder === "string") safe.folder = changes.folder.slice(0, 40) || "Général";
   if (typeof changes.note_content === "string") safe.note_content = changes.note_content.slice(0, 5000);
   safe.updated_at = new Date().toISOString();
