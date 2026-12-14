@@ -107,6 +107,7 @@ async function uploadCloudObject(api, file, path, onProgress) {
     throw new Error("L'adresse Supabase doit être l'URL standard du projet pour l'envoi des gros fichiers.");
   }
   const { Upload } = await import("https://esm.sh/tus-js-client@4.3.1");
+  let storedPath = path;
   await new Promise(async (resolve, reject) => {
     const upload = new Upload(file, {
       endpoint: "https://" + projectRef + ".storage.supabase.co/storage/v1/upload/resumable",
@@ -122,17 +123,27 @@ async function uploadCloudObject(api, file, path, onProgress) {
     });
     try {
       const previous = await upload.findPreviousUploads();
-      if (previous.length) upload.resumeFromPreviousUpload(previous[0]);
+      const previousPath = previous.find(entry => {
+        const candidate = entry.metadata?.objectName;
+        return typeof candidate === "string"
+          && candidate.startsWith(path.slice(0, path.indexOf("/") + 1))
+          && candidate.endsWith("-" + safeFileName(file.name));
+      });
+      if (previousPath) {
+        storedPath = previousPath.metadata.objectName;
+        upload.resumeFromPreviousUpload(previousPath);
+      }
       upload.start();
     } catch (error) { reject(error); }
   });
+  return storedPath;
 }
 
 export async function addCloudFile({ file, name, folder, area = "games", category = "other", onProgress }) {
   const user = await getCloudUser();
   const path = user.id + "/" + crypto.randomUUID() + "-" + safeFileName(name || file.name);
   const api = getCloudClient();
-  await uploadCloudObject(api, file, path, onProgress);
+  const storedPath = await uploadCloudObject(api, file, path, onProgress);
   const row = {
     user_id: user.id,
     kind: "file",
@@ -142,7 +153,7 @@ export async function addCloudFile({ file, name, folder, area = "games", categor
     folder: String(folder || "Général").slice(0, 40),
     mime_type: file.type || "application/octet-stream",
     size_bytes: file.size,
-    storage_path: path
+    storage_path: storedPath
   };
   const { data, error } = await api.from("motamii_items")
     .insert(row)
