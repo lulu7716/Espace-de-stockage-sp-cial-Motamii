@@ -106,3 +106,13 @@ Les fichiers et notes du cloud peuvent être classés par catégorie : jeu compl
 ## Tableau de bord cloud
 
 Le tableau de bord affiche le nombre d'éléments de l'Espace Idées, le nombre d'éléments de Fichiers de jeux, le nombre de fichiers et le volume total des fichiers cloud. Des liens rapides permettent d'ouvrir directement chacun des deux espaces. Les chiffres sont chargés depuis le compte connecté et se mettent à jour lors de l'actualisation de la bibliothèque.
+
+## Sécurité du compte
+
+La page `compte.html` vérifie que l'adresse du projet est une URL HTTPS Supabase standard et refuse les clés identifiées comme `service_role` ou `sb_secret`. Seule une clé publique publishable/anon doit être utilisée dans le navigateur. La page propose aussi une demande de réinitialisation du mot de passe et une déconnexion de la session sur l'appareil.
+
+Le SQL active et force RLS sur la table, retire les privilèges SQL du rôle `anon`, accorde les opérations nécessaires au rôle `authenticated` et ajoute un index pour les listes par espace et catégorie. Les politiques RLS restent indispensables : ne les désactive jamais. Le bucket de fichiers doit rester privé.
+
+Fais configurer et vérifier le projet Supabase avec un parent. Dans les réglages Auth de Supabase, garde la confirmation d'adresse e-mail activée et limite les inscriptions si l'espace doit rester privé. Pour la récupération du mot de passe, ajoute l'adresse de la page `compte.html` aux URL de redirection autorisées du projet. N'envoie jamais de mot de passe ni de clé secrète dans une conversation ou dans le dépôt GitHub.
+
+Attention : ces changements de code et le SQL doivent encore être appliqués et testés dans le vrai projet Supabase avant de considérer le cloud comme opérationnel.
