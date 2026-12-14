@@ -63,7 +63,7 @@ export async function addCloudNote({ name, folder, text, area = "ideas", categor
   };
   const { data, error } = await getCloudClient()
     .from("motamii_items").insert(row)
-    .select("id,kind,area,name,folder,note_content,created_at,updated_at").single();
+    .select("id,kind,area,category,name,folder,note_content,created_at,updated_at").single();
   if (error) throw error;
   return data;
 }
@@ -126,7 +126,7 @@ export async function addCloudFile({ file, name, folder, area = "games", categor
   };
   const { data, error } = await api.from("motamii_items")
     .insert(row)
-    .select("id,kind,area,name,folder,mime_type,size_bytes,storage_path,created_at,updated_at").single();
+    .select("id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,created_at,updated_at").single();
   if (error) {
     await api.storage.from(BUCKET).remove([path]);
     throw error;
@@ -155,7 +155,7 @@ export async function updateCloudItem(itemId, changes) {
   safe.updated_at = new Date().toISOString();
   const { data, error } = await getCloudClient().from("motamii_items")
     .update(safe).eq("id", itemId)
-    .select("id,kind,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at").single();
+    .select("id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at").single();
   if (error) throw error;
   return data;
 }
