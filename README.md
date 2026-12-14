@@ -51,3 +51,18 @@ La page demande l'URL Supabase et la clé publique publishable/anon, puis les co
 ## Hébergement gratuit
 
 Le site statique peut être publié gratuitement avec GitHub Pages si cette option est activée pour le dépôt. Supabase propose également une offre gratuite avec des quotas et conditions susceptibles d'évoluer. L'hébergement gratuit ne signifie pas stockage illimité : il faudra surveiller les limites de stockage et de trafic.
+
+
+## Couche de stockage cloud (préparation)
+
+Le fichier `motamii-cloud.js` ajoute les opérations Supabase privées :
+- vérifier la session du compte connecté ;
+- lister les métadonnées des éléments du compte ;
+- ajouter des notes et téléverser des fichiers dans le bucket privé ;
+- télécharger un fichier privé ;
+- modifier le nom/le dossier d'un élément ;
+- supprimer un élément et se déconnecter.
+
+Le module applique les requêtes à l'utilisateur connecté et s'appuie sur les politiques RLS et Storage définies dans `SUPABASE_SETUP.sql`.
+
+**À ne pas confondre avec une synchronisation déjà active :** cette couche est créée, mais l'interface principale utilise encore IndexedDB et n'appelle pas encore ces fonctions. La prochaine étape sera de relier les boutons et l'affichage à ce service, puis de tester les opérations avec deux comptes de test autorisés. N'utilise pas de vrais fichiers privés avant ces tests.
