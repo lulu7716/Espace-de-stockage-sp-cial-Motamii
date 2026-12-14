@@ -44,7 +44,7 @@ export async function listCloudItems() {
   await getCloudUser();
   const { data, error } = await getCloudClient()
     .from("motamii_items")
-    .select("id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at")
+    .select("id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at")
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data || [];
@@ -168,6 +168,47 @@ export async function deleteCloudItem(item) {
     if (error) throw error;
   }
   const { error } = await api.from("motamii_items").delete().eq("id", item.id);
+  if (error) throw error;
+}
+
+export async function getMyShareCode() {
+  await getCloudUser();
+  const { data, error } = await getCloudClient().rpc("motamii_my_share_code");
+  if (error) throw error;
+  return data;
+}
+
+export async function shareCloudItem(itemId, shareCode) {
+  await getCloudUser();
+  const code = String(shareCode || "").trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(code)) {
+    throw new Error("Le code doit être un code Motamii complet.");
+  }
+  const { error } = await getCloudClient().rpc("motamii_share_item", { p_item_id: itemId, p_share_code: code });
+  if (error) throw error;
+}
+
+export async function listIncomingShares() {
+  await getCloudUser();
+  const { data, error } = await getCloudClient().from("motamii_shares")
+    .select("id,created_at,item:motamii_items!inner(id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at)")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data || []).filter(share => share.item).map(share => ({ ...share.item, share_id: share.id, shared_at: share.created_at }));
+}
+
+export async function listOutgoingShares() {
+  await getCloudUser();
+  const { data, error } = await getCloudClient().from("motamii_shares")
+    .select("id,created_at,recipient_id,item:motamii_items!inner(id,name,kind)")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function revokeCloudShare(shareId) {
+  await getCloudUser();
+  const { error } = await getCloudClient().from("motamii_shares").delete().eq("id", shareId);
   if (error) throw error;
 }
 
