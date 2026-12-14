@@ -153,7 +153,7 @@ export async function listCloudItems() {
   await getCloudUser();
   const { data, error } = await getCloudClient()
     .from("motamii_items")
-    .select("id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at,deleted_at")
+    .select("id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,storage_provider,note_content,created_at,updated_at,deleted_at")
     .is("deleted_at", null)
     .order("created_at", { ascending: false });
   if (error) throw error;
@@ -164,7 +164,7 @@ export async function listTrashItems() {
   const user = await getCloudUser();
   const { data, error } = await getCloudClient()
     .from("motamii_items")
-    .select("id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at,deleted_at")
+    .select("id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,storage_provider,note_content,created_at,updated_at,deleted_at")
     .eq("user_id", user.id)
     .not("deleted_at", "is", null)
     .order("deleted_at", { ascending: false });
@@ -291,6 +291,7 @@ export async function getCloudFileUrl(item, download = false) {
     throw new Error("Ce fichier cloud est introuvable.");
   }
   await getCloudUser();
+  if (item.storage_provider === "r2") return URL.createObjectURL(await fetchR2Blob(item));
   const options = download ? { download: String(item.name || "fichier").slice(0, 180) } : {};
   const { data, error } = await getCloudClient().storage.from(BUCKET)
     .createSignedUrl(item.storage_path, 600, options);
@@ -304,6 +305,11 @@ export async function downloadCloudFile(item) {
     throw new Error("Ce fichier cloud est introuvable.");
   }
   await getCloudUser();
+  if (item.storage_provider === "r2") {
+    const blob = await fetchR2Blob(item);
+    if (Number.isFinite(Number(item.size_bytes)) && blob.size !== Number(item.size_bytes)) throw new Error("La taille reçue ne correspond pas à la fiche du fichier. Réessaie et vérifie l’original.");
+    return blob;
+  }
   const { data, error } = await getCloudClient().storage.from(BUCKET).download(item.storage_path);
   if (error) throw error;
   if (Number.isFinite(Number(item.size_bytes)) && data.size !== Number(item.size_bytes)) {
@@ -323,7 +329,7 @@ export async function updateCloudItem(itemId, changes) {
   safe.updated_at = new Date().toISOString();
   const { data, error } = await getCloudClient().from("motamii_items")
     .update(safe).eq("id", itemId)
-    .select("id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at").single();
+    .select("id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,storage_provider,note_content,created_at,updated_at").single();
   if (error) throw error;
   return data;
 }
@@ -407,7 +413,7 @@ export async function shareCloudItem(itemId, shareCode) {
 export async function listIncomingShares() {
   const user = await getCloudUser();
   const { data, error } = await getCloudClient().from("motamii_shares")
-    .select("id,created_at,item:motamii_items!inner(id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at)")
+    .select("id,created_at,item:motamii_items!inner(id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,storage_provider,note_content,created_at)")
     .eq("recipient_id", user.id)
     .order("created_at", { ascending: false });
   if (error) throw error;
