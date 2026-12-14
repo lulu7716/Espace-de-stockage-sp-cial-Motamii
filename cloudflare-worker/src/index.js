@@ -207,7 +207,7 @@ export default {
         headers.set("content-type", allowInline ? storedType : "application/octet-stream");
         headers.set("x-content-type-options", "nosniff");
         const disposition = allowInline ? "inline" : "attachment";
-        headers.set("content-disposition", disposition + '; filename="' + fallbackFilename + '"; filename*=UTF-8\\'\\'' + encodeURIComponent(filename));
+        headers.set("content-disposition", disposition + '; filename="' + fallbackFilename + '"; filename*=UTF-8\'\'' + encodeURIComponent(filename));
         headers.set("access-control-allow-origin", origin);
         headers.set("vary", "Origin");
         return new Response(object.body, { status, headers });
