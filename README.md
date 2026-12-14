@@ -6,6 +6,8 @@ Ouvre `index.html` dans un navigateur récent. Tu peux ajouter des fichiers, des
 
 Motamii propose deux espaces distincts : un stockage local IndexedDB sur l'appareil et un espace cloud Supabase accessible après configuration et connexion. Les éléments locaux ne sont pas copiés automatiquement vers le cloud.
 
+**Important sur les comptes et la capacité :** les comptes Motamii ont chacun leur bibliothèque privée, mais s'ils utilisent le même projet Supabase, ils partagent le quota de stockage de ce projet. Créer plusieurs comptes ne multiplie donc pas la capacité cloud et ne permet pas un stockage infini.
+
 
 
 **Guide de mise en route :** [GUIDE_CONFIGURATION_SUPABASE.md](./GUIDE_CONFIGURATION_SUPABASE.md) — création du projet, installation du SQL, réglages du compte et tests à deux comptes. À suivre avec un parent avant d'utiliser le cloud.
