@@ -121,12 +121,9 @@ export default {
         assertMultipart(uploadId, partNumber);
         const upload = env.MOTAMII_BUCKET.resumeMultipartUpload(key, uploadId);
         if (request.method === "PUT" && action === "part") {
-          const length = Number(request.headers.get("content-length") || 0);
-          if (!request.body || !length || length > PART_SIZE) {
-            throw new HttpError("Taille de partie invalide : maximum 8 Mio par envoi.");
-          }
+          if (!request.body) throw new HttpError("Partie absente.");
           const bytes = await request.arrayBuffer();
-          if (bytes.byteLength !== length) throw new HttpError("Partie reçue incomplète.", 400);
+          if (!bytes.byteLength || bytes.byteLength > PART_SIZE) throw new HttpError("Taille de partie invalide : maximum 8 Mio par envoi.");
           const result = await upload.uploadPart(partNumber, bytes);
           return reply(result, 200, origin);
         }
