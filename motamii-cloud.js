@@ -193,14 +193,21 @@ export async function getCloudStorageUsage() {
     throw new Error("La protection du quota Motamii n'est pas encore installée dans Supabase. Aucun envoi cloud n'est autorisé tant que cette protection n'est pas active. Détail : " + error.message);
   }
   const usage = Array.isArray(data) ? data[0] : data;
-  if (!usage || !Number.isFinite(Number(usage.used_bytes)) || !Number.isFinite(Number(usage.limit_bytes))) {
-    throw new Error("Impossible de vérifier le quota partagé. Par sécurité, l'envoi cloud est bloqué.");
+  const used = Number(usage?.used_bytes);
+  const limit = Number(usage?.limit_bytes);
+  const available = Number(usage?.available_bytes);
+  if (
+    !usage ||
+    !Number.isSafeInteger(used) ||
+    !Number.isSafeInteger(limit) ||
+    !Number.isSafeInteger(available) ||
+    used < 0 ||
+    limit !== 734003200 ||
+    available !== Math.max(0, limit - used)
+  ) {
+    throw new Error("Le quota partagé est incomplet ou incohérent. Par sécurité, aucun envoi cloud n'est autorisé.");
   }
-  return {
-    used_bytes: Number(usage.used_bytes),
-    limit_bytes: Number(usage.limit_bytes),
-    available_bytes: Math.max(0, Number(usage.available_bytes))
-  };
+  return { used_bytes: used, limit_bytes: limit, available_bytes: available };
 }
 
 export async function addCloudNote({ name, folder, text, area = "ideas", category = "other" }) {
