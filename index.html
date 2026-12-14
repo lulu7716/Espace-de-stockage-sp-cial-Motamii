@@ -42,7 +42,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
       <input id="cloudFile" type="file" multiple required style="max-width:100%"><div id="cloudFileSummary" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:6px">Les fichiers sont envoyés un par un pour limiter la charge. Les fichiers de plus de 6 Mo utilisent un envoi par morceaux avec reprise si la connexion coupe. Sur le forfait gratuit Supabase, la limite habituelle est de 50 Mo par fichier ; vérifie les limites de ton projet avant les gros envois.</div><div id="cloudUploadProgress" class="meta" role="status" aria-live="polite" style="margin-top:8px"></div>
       <label for="cloudFileFolder" style="display:block;margin:10px 0 5px">Dossier</label>
       <input id="cloudFileFolder" maxlength="40" value="Général" style="width:100%">
-      <button class="primary small" type="submit" style="margin-top:12px">Envoyer dans le cloud</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="primary small" type="submit">Envoyer dans le cloud</button><button class="secondary small" id="cloudUploadStop" type="button" disabled>Arrêter après le fichier en cours</button></div>
     </form>
     <form id="cloudNoteForm" class="stat" style="padding:14px">
       <strong>Ajouter une note</strong>
@@ -386,16 +386,22 @@ function updateCloudFileSummary() {
   $("cloudFileSummary").textContent=files.length?files.length+" fichier(s) · "+formatBytes(total)+" au total":"Aucun fichier sélectionné.";
 }
 $("cloudFile").addEventListener("change",updateCloudFileSummary);
+let stopCloudUploadRequested=false;
+$("cloudUploadStop").addEventListener("click",()=>{stopCloudUploadRequested=true;$("cloudUploadProgress").textContent="Arrêt demandé : le fichier en cours se termine, puis les suivants resteront sélectionnés.";});
 $("cloudFileForm").addEventListener("submit",async e=>{
   e.preventDefault();const files=Array.from($("cloudFile").files||[]);if(!files.length)return;
   const button=e.submitter;
+  const stopButton=$("cloudUploadStop");
+  stopCloudUploadRequested=false;
+  stopButton.disabled=false;
   const area=$("cloudFileArea").value,folder=$("cloudFileFolder").value.trim()||"Général";
   const largeForFree=files.filter(file=>file.size>50*1024*1024);
   if(largeForFree.length && !confirm(largeForFree.length+" fichier(s) dépassent 50 Mo. La limite par fichier du forfait gratuit Supabase est généralement de 50 Mo ; ton projet peut avoir une limite différente selon son offre et ses réglages. Continuer quand même ?"))return;
   button.disabled=true;
   let completed=0,failed=[],failedFiles=[];
   try {
-    for(const file of files) {
+    for(let fileIndex=0;fileIndex<files.length;fileIndex++) {
+      const file=files[fileIndex];
       $("cloudUploadProgress").textContent="Envoi de "+file.name+"…";
       try {
         await addCloudFile({file,name:file.name,folder,area,category:$("cloudFileCategory").value,onProgress:(sent,total)=>{
@@ -407,9 +413,13 @@ $("cloudFileForm").addEventListener("submit",async e=>{
         failed.push(file.name+" : "+error.message);
         failedFiles.push(file);
       }
+      if(stopCloudUploadRequested){
+        failedFiles.push(...files.slice(fileIndex+1));
+        break;
+      }
     }
 
-    // Conserve dans le sélecteur les fichiers qui ont échoué : l'utilisateur peut les renvoyer sans les rechercher.
+    // Conserve dans le sélecteur les fichiers qui ont échoué ou qui n'ont pas encore été envoyés.
     if(failedFiles.length) {
       try {
         const retrySelection=new DataTransfer();
@@ -424,11 +434,12 @@ $("cloudFileForm").addEventListener("submit",async e=>{
       $("cloudFileFolder").value="Général";
     }
     updateCloudFileSummary();
-    if(!failed.length) say(completed+" fichier(s) envoyé(s) dans le cloud.");
+    if(stopCloudUploadRequested) say("Envoi arrêté après le fichier en cours. "+completed+" fichier(s) envoyé(s) ; les fichiers restants sont conservés dans la sélection.");
+    else if(!failed.length) say(completed+" fichier(s) envoyé(s) dans le cloud.");
     else say(completed+" fichier(s) envoyé(s), "+failed.length+" échec(s). Les fichiers en échec restent sélectionnés pour un nouvel essai : "+failed.join(" | "));
-    if(!failed.length) $("cloudUploadProgress").textContent="";
+    if(!failed.length && !stopCloudUploadRequested) $("cloudUploadProgress").textContent="";
     await refresh();
-  } finally {button.disabled=false;}
+  } finally {button.disabled=false;stopButton.disabled=true;}
 });
 $("cloudNoteForm").addEventListener("submit",async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;say("Enregistrement de la note…");
