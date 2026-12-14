@@ -89,3 +89,10 @@ L'interface cloud est organisée en deux bibliothèques séparées :
 Lors de l'ajout d'un fichier ou d'une note dans le cloud, choisis sa destination. Les éléments sont ensuite affichés dans le bon espace. Le champ `area` est ajouté à la table `motamii_items` ; pour un projet Supabase déjà créé, exécute la migration présente à la fin de `SUPABASE_SETUP.sql` dans le SQL Editor. Cette évolution ne supprime pas les éléments existants : ils sont classés par défaut dans **Fichiers de jeux** et peuvent ensuite être réorganisés.
 
 Les limites de taille et de stockage restent celles du projet Supabase et du navigateur pour le stockage local. Le cloud n'est pas illimité ; vérifie les quotas de ton offre avant d'y envoyer de gros jeux. Le lancement direct d'un jeu depuis Motamii n'est pas encore implémenté : cette version sert à stocker et télécharger les fichiers.
+
+
+## Bibliothèque de fichiers et gros envois
+
+La zone cloud accepte plusieurs fichiers dans une même sélection, affiche le nombre et le poids total, puis indique la progression fichier par fichier. Les cartes cloud affichent le type, le poids et la date ; les images, PDF, sons et vidéos pris en charge peuvent être prévisualisés sans rendre le bucket public.
+
+Pour les fichiers jusqu'à 6 MiB, Motamii utilise l'envoi standard. Au-delà, il utilise les envois reprenables TUS en morceaux de 6 MiB, avec tentatives automatiques en cas de coupure. La taille maximale réelle dépend toujours des réglages et de l'offre Supabase : le forfait Free limite actuellement la taille d'un fichier à 50 MB, et le stockage total est lui aussi soumis à quota. Consulte les [limites de taille officielles](https://supabase.com/docs/guides/storage/uploads/file-limits) et la [documentation des envois reprenables](https://supabase.com/docs/guides/storage/uploads/resumable-uploads). Les gros fichiers ne sont pas illimités et il faut vérifier les quotas avant de stocker des jeux volumineux.
