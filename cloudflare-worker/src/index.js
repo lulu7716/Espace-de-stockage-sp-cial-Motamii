@@ -117,19 +117,42 @@ export default {
       const url = requestUrl;
       if (url.pathname === "/download" && request.method === "GET") {
         const payload = await verifyDownloadToken(url.searchParams.get("token"), env.DOWNLOAD_SIGNING_SECRET);
-        const object = await env.MOTAMII_BUCKET.get(payload.key);
+        const rangeHeader = request.headers.get("range");
+        let range = null;
+        let status = 200;
+        if (rangeHeader) {
+          const match = /^bytes=(\\d*)-(\\d*)$/.exec(rangeHeader);
+          if (!match || (!match[1] && !match[2])) {
+            return new Response(null, { status: 416, headers: { "content-range": "bytes */*", "cache-control": "no-store" } });
+          }
+          const total = await env.MOTAMII_BUCKET.head(payload.key);
+          if (!total) throw new HttpError("Fichier absent du stockage.", 404);
+          const size = total.size;
+          let start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+          let end = match[2] && match[1] ? Number(match[2]) : size - 1;
+          if (!match[1] && Number(match[2]) === 0) start = size;
+          if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= size || end < start) {
+            return new Response(null, { status: 416, headers: { "content-range": "bytes */" + size, "cache-control": "no-store" } });
+          }
+          end = Math.min(end, size - 1);
+          range = { offset: start, length: end - start + 1 };
+          status = 206;
+        }
+        const object = await env.MOTAMII_BUCKET.get(payload.key, range ? { range } : undefined);
         if (!object) throw new HttpError("Fichier absent du stockage.", 404);
         const headers = new Headers();
         object.writeHttpMetadata(headers);
         headers.set("etag", object.httpEtag);
-        headers.set("content-length", String(object.size));
+        headers.set("content-length", String(range ? range.length : object.size));
+        headers.set("accept-ranges", "bytes");
+        if (range) headers.set("content-range", "bytes " + range.offset + "-" + (range.offset + range.length - 1) + "/" + object.size);
         headers.set("cache-control", "private, no-store");
         const filename = cleanFilename(payload.filename);
         const disposition = payload.inline ? "inline" : "attachment";
         headers.set("content-disposition", disposition + '; filename="' + filename + '"; filename*=UTF-8\'\'' + encodeURIComponent(filename));
         headers.set("access-control-allow-origin", origin);
         headers.set("vary", "Origin");
-        return new Response(object.body, { headers });
+        return new Response(object.body, { status, headers });
       }
       const auth = await authenticate(request, env);
       if (url.pathname === "/download-token" && request.method === "GET") {
