@@ -46,10 +46,16 @@ async function readItem(itemId, auth, env) {
 function assertUploadKey(key, auth) {
   if (!validKey(key, auth.id)) throw new HttpError("Chemin de fichier refusé.", 403);
 }
-function assertMultipart(uploadId, partNumber) {
+function assertUploadId(uploadId) {
   if (typeof uploadId !== "string" || uploadId.length < 8 || uploadId.length > 200 ||
-      !Number.isInteger(partNumber) || partNumber < 1 || partNumber > MAX_PARTS) {
-    throw new HttpError("Paramètres d'envoi fractionné invalides.");
+      !/^[A-Za-z0-9_-]+$/.test(uploadId)) {
+    throw new HttpError("Identifiant d'envoi fractionné invalide.");
+  }
+}
+function assertMultipart(uploadId, partNumber) {
+  assertUploadId(uploadId);
+  if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > MAX_PARTS) {
+    throw new HttpError("Numéro de partie invalide.");
   }
 }
 
@@ -218,23 +224,25 @@ export default {
         const key = request.headers.get("x-motamii-key") || "";
         assertUploadKey(key, auth);
         const uploadId = url.searchParams.get("uploadId");
-        const partNumber = Number(url.searchParams.get("partNumber"));
         if (request.method === "POST" && action === "create") {
           const upload = await env.MOTAMII_BUCKET.createMultipartUpload(key, {
             httpMetadata: { contentType: request.headers.get("content-type") || "application/octet-stream" }
           });
           return reply({ uploadId: upload.uploadId, partSize: PART_SIZE }, 201, origin);
         }
-        assertMultipart(uploadId, partNumber);
-        const upload = env.MOTAMII_BUCKET.resumeMultipartUpload(key, uploadId);
+        assertUploadId(uploadId);
         if (request.method === "PUT" && action === "part") {
+          const partNumber = Number(url.searchParams.get("partNumber"));
+          assertMultipart(uploadId, partNumber);
           if (!request.body) throw new HttpError("Partie absente.");
           const bytes = await request.arrayBuffer();
           if (!bytes.byteLength || bytes.byteLength > PART_SIZE) throw new HttpError("Taille de partie invalide : maximum 8 Mio par envoi.");
+          const upload = env.MOTAMII_BUCKET.resumeMultipartUpload(key, uploadId);
           const result = await upload.uploadPart(partNumber, bytes);
           return reply(result, 200, origin);
         }
         if (request.method === "POST" && action === "complete") {
+          const upload = env.MOTAMII_BUCKET.resumeMultipartUpload(key, uploadId);
           const body = await request.json();
           if (!Array.isArray(body.parts) || !body.parts.length || body.parts.length > MAX_PARTS) {
             throw new HttpError("Liste de parties invalide.");
