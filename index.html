@@ -139,7 +139,7 @@ try{
 
 
 <script type="module">
-import { listCloudItems, listCloudFolders, createCloudFolder, getCloudStorageUsage, listTrashItems, restoreCloudItem, permanentlyDeleteCloudItem, addCloudNote, addCloudFile, downloadCloudFile, getCloudFileUrl, updateCloudItem, deleteCloudItem, getCloudUser, getMyShareCode, shareCloudItem, listIncomingShares, listOutgoingShares, revokeCloudShare } from "./motamii-cloud.js";
+import { listCloudItems, listCloudFolders, createCloudFolder, deleteCloudFolder, getCloudStorageUsage, listTrashItems, restoreCloudItem, permanentlyDeleteCloudItem, addCloudNote, addCloudFile, downloadCloudFile, getCloudFileUrl, updateCloudItem, deleteCloudItem, getCloudUser, getMyShareCode, shareCloudItem, listIncomingShares, listOutgoingShares, revokeCloudShare } from "./motamii-cloud.js";
 const $ = id => document.getElementById(id);
 const message = $("cloudMessage");
 const ideasList = $("cloudIdeas");
@@ -239,16 +239,48 @@ function renderTrashItems(items){
   if(!items.length){const empty=document.createElement("p");empty.className="meta";empty.textContent="Ta corbeille est vide.";list.append(empty);return;}
   items.forEach(item=>list.append(cardFor(item,{trash:true})));
 }
+function openFolderDeleteDialog(folder){
+  const dialog=document.createElement("dialog");
+  dialog.className="modal";
+  dialog.style.maxWidth="min(420px, calc(100vw - 32px))";
+  const title=document.createElement("h3");title.textContent="Supprimer le dossier ?";
+  const message=document.createElement("p");message.className="meta";
+  message.textContent="« "+folder.name+" » va être supprimé. Ses fichiers et notes seront conservés dans « Général ». Aucun contenu ne sera effacé.";
+  const actions=document.createElement("div");actions.style.cssText="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px";
+  const cancel=document.createElement("button");cancel.type="button";cancel.className="secondary";cancel.textContent="Annuler";
+  const remove=document.createElement("button");remove.type="button";remove.className="primary small";remove.textContent="Supprimer";
+  cancel.addEventListener("click",()=>dialog.close());
+  remove.addEventListener("click",async()=>{
+    remove.disabled=true;cancel.disabled=true;
+    try{await deleteCloudFolder(folder);dialog.close();say("Dossier supprimé. Son contenu a été conservé dans Général.");await refresh();}
+    catch(error){say("Suppression impossible : "+error.message);remove.disabled=false;cancel.disabled=false;}
+  });
+  actions.append(cancel,remove);dialog.append(title,message,actions);document.body.append(dialog);
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  dialog.showModal();
+}
 function renderCloudFolders(){
   const list=$("cloudFolderList");list.replaceChildren();
   if(!allCloudFolders.length){const empty=document.createElement("span");empty.className="meta";empty.textContent="Aucun dossier créé pour le moment.";list.append(empty);return;}
   allCloudFolders.forEach(folder=>{
+    let holdTimer=null,suppressSelect=false;
     const button=makeButton("📁 "+folder.name+" · "+(folder.area==="ideas"?"Idées":"Jeux"),()=>{
+      if(suppressSelect){suppressSelect=false;return;}
       $("cloudFileArea").value=folder.area;$("cloudNoteArea").value=folder.area;
       $("cloudFileFolder").value=folder.name;$("cloudNoteFolder").value=folder.name;
       say("Dossier « "+folder.name+" » sélectionné pour les prochains ajouts.");
     });
-    button.title="Utiliser ce dossier pour ajouter un fichier ou une note";
+    button.title="Appui court : sélectionner · Maintenir : supprimer le dossier";
+    button.addEventListener("pointerdown",event=>{
+      suppressSelect=false;
+      try{button.setPointerCapture(event.pointerId);}catch{}
+      holdTimer=setTimeout(()=>{suppressSelect=true;openFolderDeleteDialog(folder);},650);
+    });
+    const clearHold=()=>{if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null;}};
+    button.addEventListener("pointerup",clearHold);
+    button.addEventListener("pointercancel",clearHold);
+    button.addEventListener("lostpointercapture",clearHold);
+    button.addEventListener("contextmenu",event=>event.preventDefault());
     list.append(button);
   });
 }
