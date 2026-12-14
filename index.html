@@ -38,7 +38,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:14px 0">
     <form id="cloudFileForm" class="stat" style="padding:14px">
       <strong>Ajouter un fichier</strong>
-      <label for="cloudFileArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudFileArea" class="filter" style="width:100%"><option value="games">Fichiers de jeux</option><option value="ideas">Espace Idées</option></select><label for="cloudFile" style="display:block;margin:10px 0 5px">Photo ou fichier</label>
+      <label for="cloudFileArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudFileArea" class="filter" style="width:100%"><option value="games">Fichiers de jeux</option><option value="ideas">Espace Idées</option></select><label for="cloudFileCategory">Catégorie</label><select id="cloudFileCategory" class="filter"><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><label for="cloudFile" style="display:block;margin:10px 0 5px">Photo ou fichier</label>
       <input id="cloudFile" type="file" multiple required style="max-width:100%"><div id="cloudFileSummary" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:6px">Les fichiers de plus de 6 Mo utilisent un envoi par morceaux avec reprise si la connexion coupe.</div><div id="cloudUploadProgress" class="meta" role="status" aria-live="polite" style="margin-top:8px"></div>
       <label for="cloudFileFolder" style="display:block;margin:10px 0 5px">Dossier</label>
       <input id="cloudFileFolder" maxlength="40" value="Général" style="width:100%">
@@ -46,7 +46,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
     </form>
     <form id="cloudNoteForm" class="stat" style="padding:14px">
       <strong>Ajouter une note</strong>
-      <label for="cloudNoteArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudNoteArea" class="filter" style="width:100%"><option value="ideas">Espace Idées</option><option value="games">Fichiers de jeux</option></select><label for="cloudNoteName" style="display:block;margin:10px 0 5px">Titre</label>
+      <label for="cloudNoteArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudNoteArea" class="filter" style="width:100%"><option value="ideas">Espace Idées</option><option value="games">Fichiers de jeux</option></select><label for="cloudNoteCategory">Catégorie</label><select id="cloudNoteCategory" class="filter"><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><label for="cloudNoteName" style="display:block;margin:10px 0 5px">Titre</label>
       <input id="cloudNoteName" maxlength="180" required placeholder="Titre de la note" style="width:100%">
       <label for="cloudNoteFolder" style="display:block;margin:10px 0 5px">Dossier</label>
       <input id="cloudNoteFolder" maxlength="40" value="Général" style="width:100%">
@@ -55,7 +55,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
       <button class="primary small" type="submit" style="margin-top:12px">Enregistrer la note</button>
     </form>
   </div>
-  <div class="cloud-columns"><section class="cloud-space"><div class="eyebrow">01 · Inspiration</div><h3>💡 Espace Idées</h3><p class="meta">Images, notes, concepts et inspirations de jeux.</p><div id="cloudIdeas" class="cloud-list"></div></section><section class="cloud-space"><div class="eyebrow">02 · Bibliothèque</div><h3>🎮 Fichiers de jeux</h3><p class="meta">Projets, archives ZIP, ressources et fichiers de jeux.</p><div id="cloudGames" class="cloud-list"></div></section></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:18px 0"><input id="cloudSearch" class="filter" type="search" placeholder="Rechercher un fichier, dossier…"><select id="cloudCategoryFilter" class="filter"><option value="">Toutes les catégories</option><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><select id="cloudSort" class="filter"><option value="newest">Plus récents</option><option value="oldest">Plus anciens</option><option value="az">Nom A à Z</option><option value="za">Nom Z à A</option><option value="largest">Plus volumineux</option></select></div><p id="cloudFilterCount" class="meta">Tous les éléments</p><div class="cloud-columns"><section class="cloud-space"><div class="eyebrow">01 · Inspiration</div><h3>💡 Espace Idées</h3><p class="meta">Images, notes, concepts et inspirations de jeux.</p><div id="cloudIdeas" class="cloud-list"></div></section><section class="cloud-space"><div class="eyebrow">02 · Bibliothèque</div><h3>🎮 Fichiers de jeux</h3><p class="meta">Projets, archives ZIP, ressources et fichiers de jeux.</p><div id="cloudGames" class="cloud-list"></div></section></div>
   <p style="font-size:12px;color:var(--muted);margin-top:14px">Important : le cloud nécessite un projet Supabase configuré et les règles de sécurité installées. Les éléments locaux ne sont pas copiés automatiquement. Chaque compte ne voit que ses propres éléments.</p>
 </section>
 
@@ -147,6 +147,7 @@ function isPreviewable(item) {
   return type.startsWith("image/") || type==="application/pdf" || type.startsWith("audio/") || type.startsWith("video/");
 }
 let cloudPreviewUrl=null;
+let allCloudItems=[];
 function closeCloudPreview() {
   if(cloudPreviewUrl) URL.revokeObjectURL(cloudPreviewUrl);
   cloudPreviewUrl=null;
@@ -178,7 +179,7 @@ function cardFor(item) {
   const title=document.createElement("strong"); title.textContent=item.name || "Sans titre"; card.append(title);
   const meta=document.createElement("p"); meta.style.color="var(--muted)"; meta.style.fontSize="12px";
   const date=item.created_at?new Date(item.created_at).toLocaleDateString("fr-FR"):"";
-  meta.textContent=(item.folder||"Général")+" · "+(item.kind==="file"?"Fichier · "+formatBytes(item.size_bytes||0):"Note")+(date?" · "+date:""); card.append(meta);
+  meta.textContent=(item.category||"Autres")+" · "+(item.folder||"Général")+" · "+(item.kind==="file"?"Fichier · "+formatBytes(item.size_bytes||0):"Note")+(date?" · "+date:""); card.append(meta);
   if(item.kind==="note"){const body=document.createElement("p");body.style.whiteSpace="pre-wrap";body.textContent=item.note_content||"";card.append(body);}
   const actions=document.createElement("div"); actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px";
   if(item.kind==="file") {
@@ -201,12 +202,19 @@ function cardFor(item) {
   }));
   card.append(actions);return card;
 }
+function renderCloudItems(){
+  const q=$("cloudSearch").value.trim().toLocaleLowerCase("fr"), cat=$("cloudCategoryFilter").value, sort=$("cloudSort").value;
+  let items=allCloudItems.filter(x=>{const hay=[x.name,x.folder,x.category,x.note_content].join(" ").toLocaleLowerCase("fr");return (!q||hay.includes(q))&&(!cat||x.category===cat);});
+  items.sort((a,b)=>{if(sort==="az")return (a.name||"").localeCompare(b.name||"","fr");if(sort==="za")return (b.name||"").localeCompare(a.name||"","fr");if(sort==="largest")return (b.size_bytes||0)-(a.size_bytes||0);const d=new Date(a.created_at||0)-new Date(b.created_at||0);return sort==="oldest"?d:-d;});
+  ideasList.replaceChildren();gamesList.replaceChildren();items.forEach(x=>(x.area==="ideas"?ideasList:gamesList).append(cardFor(x)));$("cloudFilterCount").textContent=items.length+" élément(s) affiché(s) sur "+allCloudItems.length;
+}
 async function refresh(){
-  $("cloudRefresh").disabled=true;say("Chargement de ton espace cloud…");ideasList.replaceChildren();gamesList.replaceChildren();
-  try{const items=await listCloudItems();items.forEach(item=>(item.area==="ideas"?ideasList:gamesList).append(cardFor(item)));say(items.length+" élément(s) dans ton espace cloud : "+items.filter(x=>x.area==="ideas").length+" idée(s), "+items.filter(x=>x.area!=="ideas").length+" fichier(s) de jeux.");}
+  $("cloudRefresh").disabled=true;say("Chargement de ton espace cloud…");
+  try{allCloudItems=await listCloudItems();renderCloudItems();say(allCloudItems.length+" élément(s) dans ton espace cloud.");}
   catch(e){say("Cloud indisponible : "+e.message+" Vérifie ta connexion, la configuration Supabase et les règles SQL.");}
   finally{$("cloudRefresh").disabled=false;}
 }
+["cloudSearch","cloudCategoryFilter","cloudSort"].forEach(id=>$(id).addEventListener(id==="cloudSearch"?"input":"change",renderCloudItems));
 $("cloudRefresh").addEventListener("click",refresh);
 function updateCloudFileSummary() {
   const files=Array.from($("cloudFile").files||[]);
@@ -223,7 +231,7 @@ $("cloudFileForm").addEventListener("submit",async e=>{
     for(const file of files) {
       $("cloudUploadProgress").textContent="Envoi de "+file.name+"…";
       try {
-        await addCloudFile({file,name:file.name,folder,area,onProgress:(sent,total)=>{
+        await addCloudFile({file,name:file.name,folder,area,category:$("cloudFileCategory").value,onProgress:(sent,total)=>{
           const percent=total?Math.round(sent/total*100):0;
           $("cloudUploadProgress").textContent="Envoi de "+file.name+" : "+percent+" %";
         }});
@@ -240,7 +248,7 @@ $("cloudFileForm").addEventListener("submit",async e=>{
 });
 $("cloudNoteForm").addEventListener("submit",async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;say("Enregistrement de la note…");
-  try{await addCloudNote({name:$("cloudNoteName").value.trim(),folder:$("cloudNoteFolder").value.trim()||"Général",text:$("cloudNoteText").value,area:$("cloudNoteArea").value});$("cloudNoteForm").reset();$("cloudNoteFolder").value="Général";await refresh();}
+  try{await addCloudNote({name:$("cloudNoteName").value.trim(),folder:$("cloudNoteFolder").value.trim()||"Général",text:$("cloudNoteText").value,area:$("cloudNoteArea").value,category:$("cloudNoteCategory").value});$("cloudNoteForm").reset();$("cloudNoteFolder").value="Général";await refresh();}
   catch(err){say("Enregistrement impossible : "+err.message);}
   finally{button.disabled=false;}
 });
