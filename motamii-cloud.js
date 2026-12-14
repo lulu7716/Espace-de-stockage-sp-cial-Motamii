@@ -145,6 +145,15 @@ export async function getCloudUser() {
   return data.user;
 }
 
+function formatQuotaBytes(bytes) {
+  const value = Number(bytes) || 0;
+  if (value < 1024) return value + " octet(s)";
+  const units = ["Kio","Mio","Gio"];
+  let size = value / 1024, unit = 0;
+  while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit++; }
+  return size.toFixed(1) + " " + units[unit];
+}
+
 function safeFileName(name) {
   return String(name || "fichier").normalize("NFKC").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "fichier";
 }
@@ -175,6 +184,23 @@ export async function listTrashItems() {
     .order("deleted_at", { ascending: false });
   if (error) throw error;
   return data || [];
+}
+
+export async function getCloudStorageUsage() {
+  await getCloudUser();
+  const { data, error } = await getCloudClient().rpc("motamii_storage_usage");
+  if (error) {
+    throw new Error("La protection du quota Motamii n'est pas encore installée dans Supabase. Aucun envoi cloud n'est autorisé tant que cette protection n'est pas active. Détail : " + error.message);
+  }
+  const usage = Array.isArray(data) ? data[0] : data;
+  if (!usage || !Number.isFinite(Number(usage.used_bytes)) || !Number.isFinite(Number(usage.limit_bytes))) {
+    throw new Error("Impossible de vérifier le quota partagé. Par sécurité, l'envoi cloud est bloqué.");
+  }
+  return {
+    used_bytes: Number(usage.used_bytes),
+    limit_bytes: Number(usage.limit_bytes),
+    available_bytes: Math.max(0, Number(usage.available_bytes))
+  };
 }
 
 export async function addCloudNote({ name, folder, text, area = "ideas", category = "other" }) {
@@ -259,6 +285,13 @@ async function uploadCloudObject(api, file, path, onProgress, originalName = fil
 
 export async function addCloudFile({ file, name, folder, area = "games", category = "other", onProgress }) {
   const user = await getCloudUser();
+  if (!(file instanceof File) || !Number.isSafeInteger(file.size) || file.size <= 0) {
+    throw new Error("Fichier invalide ou vide : aucun envoi n'a été lancé.");
+  }
+  const quota = await getCloudStorageUsage();
+  if (file.size > quota.available_bytes) {
+    throw new Error("Stockage Motamii presque plein ou plein. Il reste " + formatQuotaBytes(quota.available_bytes) + " ; ce fichier demande " + formatQuotaBytes(file.size) + ". Supprime définitivement un ancien fichier dans la corbeille pour libérer de la place, puis réessaie.");
+  }
   // Arborescence cloud : compte / espace / catégorie / dossier / fichier unique.
   // Le premier segment reste toujours l’UUID du compte pour respecter les règles RLS/Storage.
   const safeFolder = safeFileName(folder || "General").slice(0, 40) || "General";
