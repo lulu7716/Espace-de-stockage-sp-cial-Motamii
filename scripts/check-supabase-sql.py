@@ -11,7 +11,7 @@ if not path.is_file():
 sql = path.read_text(encoding="utf-8")
 errors = []
 
-if r"\\n" in sql:
+if r"\n" in sql:
     errors.append("Le SQL contient une séquence \\n littérale : un bloc a peut-être été collé sur une seule ligne.")
 
 def position(fragment):
