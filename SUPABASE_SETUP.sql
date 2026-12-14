@@ -109,3 +109,11 @@ alter table public.motamii_items add constraint motamii_items_area_check check (
 alter table public.motamii_items add column if not exists category text not null default 'other';
 alter table public.motamii_items drop constraint if exists motamii_items_category_check;
 alter table public.motamii_items add constraint motamii_items_category_check check (category in ('game','scratch','image','audio','video','texture','document','archive','other'));
+
+-- Renforcement supplémentaire : privilèges SQL et index de bibliothèque.
+alter table public.motamii_items enable row level security;
+alter table public.motamii_items force row level security;
+revoke all on table public.motamii_items from anon;
+grant select, insert, update, delete on table public.motamii_items to authenticated;
+create index if not exists motamii_items_user_area_category_idx
+  on public.motamii_items (user_id, area, category, created_at desc);
