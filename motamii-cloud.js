@@ -2,8 +2,7 @@
 // R2 reste désactivé : ses dépassements de quota peuvent être facturés.
 // Les politiques RLS restent l'autorité pour les métadonnées et les partages.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const CONFIG_KEY = "motamii-supabase-public-config";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./supabase-config.js";
 const BUCKET = "motamii-files";
 
 const WORKER_KEY = "motamii-cloudflare-worker-url";
@@ -123,16 +122,18 @@ let client = null;
 
 export function getCloudClient() {
   if (client) return client;
-  let config;
-  try {
-    config = JSON.parse(localStorage.getItem(CONFIG_KEY) || "{}");
-  } catch {
-    throw new Error("La configuration Motamii est illisible.");
+  if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
+    throw new Error("Le projet Supabase commun de Motamii n'est pas encore configuré par son propriétaire.");
   }
-  if (!config.url || !config.key) {
-    throw new Error("Configure d'abord Supabase depuis la page « Mon compte ».");
+  let projectUrl;
+  try { projectUrl = new URL(SUPABASE_URL); } catch { throw new Error("L'URL du projet Supabase Motamii est invalide."); }
+  if (projectUrl.protocol !== "https:" || !projectUrl.hostname.endsWith(".supabase.co") || projectUrl.username || projectUrl.password || projectUrl.port) {
+    throw new Error("L'URL du projet Supabase Motamii est refusée.");
   }
-  client = createClient(config.url, config.key, {
+  if (SUPABASE_PUBLISHABLE_KEY.startsWith("sb_secret_")) {
+    throw new Error("Clé secrète refusée : Motamii doit utiliser une clé publishable.");
+  }
+  client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
   return client;
@@ -255,8 +256,7 @@ async function uploadCloudObject(api, file, path, onProgress, originalName = fil
   if (sessionError) throw sessionError;
   const session = sessionData.session;
   if (!session?.access_token) throw new Error("Ta session a expiré. Reconnecte-toi.");
-  const config = JSON.parse(localStorage.getItem(CONFIG_KEY) || "{}");
-  const projectUrl = new URL(config.url);
+  const projectUrl = new URL(SUPABASE_URL);
   const projectRef = projectUrl.hostname.split(".")[0];
   if (!projectRef || !projectUrl.hostname.endsWith(".supabase.co")) {
     throw new Error("L'adresse Supabase doit être l'URL standard du projet pour l'envoi des gros fichiers.");
@@ -268,7 +268,7 @@ async function uploadCloudObject(api, file, path, onProgress, originalName = fil
       const upload = new Upload(file, {
         endpoint: "https://" + projectRef + ".storage.supabase.co/storage/v1/upload/resumable",
         retryDelays: [0, 3000, 5000, 10000, 20000],
-        headers: { authorization: "Bearer " + session.access_token, apikey: config.key },
+        headers: { authorization: "Bearer " + session.access_token, apikey: SUPABASE_PUBLISHABLE_KEY },
         metadata: { bucketName: BUCKET, objectName: path, contentType, cacheControl: "3600" },
         uploadDataDuringCreation: true,
         removeFingerprintOnSuccess: true,
