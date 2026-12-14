@@ -234,6 +234,9 @@ async function uploadCloudObject(api, file, path, onProgress, originalName = fil
         return path;
       }
       lastError = error;
+      if (String(error?.message || "").includes("MOTAMII_STORAGE_LIMIT")) {
+        throw new Error("Stockage Motamii plein : l'envoi a été bloqué par la protection commune. Supprime définitivement un ancien fichier dans la corbeille, puis réessaie.");
+      }
       if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 1200));
     }
     throw new Error("Envoi interrompu après 3 tentatives. Réessaie avec le même fichier. Détail : " + (lastError?.message || "erreur réseau"));
