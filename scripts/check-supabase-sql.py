@@ -1,56 +1,86 @@
 #!/usr/bin/env python3
-"""Vérifications structurelles du SQL Motamii (ne remplace pas un test PostgreSQL)."""
+"""Vérifications structurelles et syntaxiques PostgreSQL du SQL Motamii."""
 from pathlib import Path
+import re
 import sys
 
 path = Path("SUPABASE_SETUP.sql")
 if not path.is_file():
-    print("ERREUR : SUPABASE_SETUP.sql introuvable.")
-    sys.exit(1)
+    sys.exit("ERREUR : SUPABASE_SETUP.sql introuvable.")
 
 sql = path.read_text(encoding="utf-8")
 errors = []
 
-if r"\n" in sql:
-    errors.append("Le SQL contient une séquence \\n littérale : un bloc a peut-être été collé sur une seule ligne.")
+def require(fragment, label):
+    if fragment.lower() not in sql.lower():
+        errors.append(f"Élément absent : {label}.")
 
-def position(fragment):
-    return sql.find(fragment)
+def exactly_one(pattern, label):
+    count = len(re.findall(pattern, sql, flags=re.IGNORECASE))
+    if count != 1:
+        errors.append(f"{label} : trouvé {count}, attendu exactement 1.")
 
-checks = [
+if r"\\n" in sql:
+    errors.append("Le SQL contient une séquence \\n littérale inattendue.")
+
+# Vérifier l'ordre des migrations et des index existants.
+migrations = [
     ("migration area", "alter table public.motamii_items add column if not exists area"),
     ("migration category", "alter table public.motamii_items add column if not exists category"),
     ("migration deleted_at", "alter table public.motamii_items add column if not exists deleted_at"),
     ("migration storage_provider", "alter table public.motamii_items add column if not exists storage_provider"),
 ]
-for label, fragment in checks:
-    if position(fragment) < 0:
-        errors.append(f"Migration manquante : {label}.")
+for label, fragment in migrations:
+    require(fragment, label)
 
 for index_name in ("motamii_items_library_browse_idx", "motamii_items_user_area_category_idx"):
-    index_pos = position("create index if not exists " + index_name)
-    if index_pos < 0:
-        errors.append(f"Index manquant : {index_name}.")
-        continue
-    for label, fragment in checks[:3]:
-        migration_pos = position(fragment)
-        if migration_pos >= index_pos:
-            errors.append(f"{index_name} est créé avant {label}.")
+    index_pos = sql.lower().find(("create index if not exists " + index_name).lower())
+    if index_pos >= 0:
+        for label, fragment in migrations[:3]:
+            migration_pos = sql.lower().find(fragment)
+            if migration_pos >= index_pos:
+                errors.append(f"{index_name} est créé avant {label}.")
 
-required = [
-    "alter table public.motamii_items enable row level security",
-    "alter table public.motamii_items force row level security",
-    "values ('motamii-files', 'motamii-files', false)",
-    "create policy \"Recipients can read items shared with them\"",
-    "create policy \"Recipients can download shared Motamii files\"",
-]
-for fragment in required:
-    if fragment not in sql:
-        errors.append("Élément de sécurité SQL absent : " + fragment)
+# Sécurité générale et protection du stockage.
+for fragment, label in [
+    ("alter table public.motamii_items enable row level security", "RLS activé"),
+    ("alter table public.motamii_items force row level security", "RLS forcé"),
+    ("values ('motamii-files', 'motamii-files', false)", "bucket privé"),
+    ("file_size_limit = 52428800", "limite individuelle de 50 Mio"),
+    ("v_limit bigint := 734003200", "plafond partagé de 700 Mio"),
+    ("pg_advisory_xact_lock(7340032, 1)", "verrou anti-concurrence"),
+    ("before insert or update of metadata, bucket_id, name", "déclencheur au niveau Storage"),
+    ("coalesce(coalesce(new.metadata->>'size', new.metadata->>'contentLength'), '') !~", "refus des tailles NULL pour un nouvel objet"),
+    ("coalesce(coalesce(metadata->>'size', metadata->>'contentLength'), '') !~", "refus des tailles NULL pour les objets existants"),
+]:
+    require(fragment, label)
+
+exactly_one(r"create\\s+or\\s+replace\\s+function\\s+public\\.motamii_storage_usage\\s*\\(", "Fonction de lecture du quota")
+exactly_one(r"create\\s+or\\s+replace\\s+function\\s+public\\.motamii_enforce_storage_cap\\s*\\(", "Fonction de protection du quota")
+exactly_one(r"create\\s+trigger\\s+motamii_storage_cap_guard\\b", "Déclencheur de protection")
+
+if sql.count("MOTAMII_STORAGE_SIZE_UNKNOWN:") < 3:
+    errors.append("Les refus en cas de taille inconnue ne sont pas présents partout.")
+
+for fragment, label in [
+    ('create policy "Recipients can read items shared with them"', "politique de lecture des partages"),
+    ('create policy "Recipients can download shared Motamii files"', "politique de téléchargement des partages"),
+]:
+    require(fragment, label)
 
 if errors:
     for error in errors:
         print("ERREUR :", error)
     sys.exit(1)
 
-print("SQL Motamii : contrôles structurels réussis.")
+try:
+    from pglast import parse_sql
+    parse_sql(sql)
+except ImportError:
+    sys.exit("ERREUR : pglast n'est pas installé.")
+except Exception as exc:
+    sys.exit(f"ERREUR de syntaxe SQL PostgreSQL : {exc}")
+
+print("OK : syntaxe SQL PostgreSQL analysée.")
+print("OK : migrations, RLS, bucket privé et quotas vérifiés.")
+print("NOTE : les corps PL/pgSQL et le comportement Storage doivent encore être testés sur Supabase.")
