@@ -206,9 +206,1196 @@ as $$
 declare
   v_limit bigint := 734003200;
   v_used bigint;
+  v_unknown bigint;
 begin
   if auth.uid() is null then
     raise exception 'Connexion requise.';
+  end if;
+
+  select count(*) into v_unknown
+  from storage.objects
+  where bucket_id = 'motamii-files'
+    and not (coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+
+    case
+      when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+        then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+      else 0
+    end
+  ), 0)::bigint
+  into v_used
+  from storage.objects
+  where bucket_id = 'motamii-files';
+
+  return jsonb_build_object(
+    'used_bytes', v_used,
+    'limit_bytes', v_limit,
+    'available_bytes', greatest(v_limit - v_used, 0)
+  );
+end;
+$$;
+
+revoke all on function public.motamii_storage_usage() from public, anon;
+grant execute on function public.motamii_storage_usage() to authenticated;
+
+create or replace function public.motamii_enforce_storage_cap()
+returns trigger
+language plpgsql
+security definer
+set search_path = storage, public, pg_temp
+as $$
+declare
+  v_limit bigint := 734003200;
+  v_used bigint;
+  v_new_size bigint;
+  v_unknown bigint;
+begin
+  if new.bucket_id <> 'motamii-files' then
+    return new;
+  end if;
+
+  -- Un seul calcul de quota à la fois : évite le dépassement par envois simultanés.
+  perform pg_advisory_xact_lock(7340032, 1);
+
+  if not (coalesce(new.metadata->>'size', new.metadata->>'contentLength') ~ '^[0-9]+
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select count(*) into v_unknown
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id
+      and not (coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+);
+
+  if v_unknown > 0 then
+    raise exception 'MOTAMII_STORAGE_SIZE_UNKNOWN: impossible de vérifier la taille de certains fichiers. Envoi bloqué par sécurité.';
+  end if;
+
+  select coalesce(sum(
+    case
+      when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+        then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+      else 0
+    end
+  ), 0)::bigint
+  into v_used
+  from storage.objects
+  where bucket_id = 'motamii-files';
+
+  return jsonb_build_object(
+    'used_bytes', v_used,
+    'limit_bytes', v_limit,
+    'available_bytes', greatest(v_limit - v_used, 0)
+  );
+end;
+$$;
+
+revoke all on function public.motamii_storage_usage() from public, anon;
+grant execute on function public.motamii_storage_usage() to authenticated;
+
+create or replace function public.motamii_enforce_storage_cap()
+returns trigger
+language plpgsql
+security definer
+set search_path = storage, public, pg_temp
+as $$
+declare
+  v_limit bigint := 734003200;
+  v_used bigint;
+  v_new_size bigint;
+begin
+  if new.bucket_id <> 'motamii-files' then
+    return new;
+  end if;
+
+  -- Un seul calcul de quota à la fois : évite le dépassement par envois simultanés.
+  perform pg_advisory_xact_lock(7340032, 1);
+
+  v_new_size := case
+    when coalesce(new.metadata->>'size', new.metadata->>'contentLength') ~ '^[0-9]+$'
+      then coalesce(new.metadata->>'size', new.metadata->>'contentLength')::bigint
+    else 0
+  end;
+
+  if tg_op = 'INSERT' then
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+) then
+    raise exception 'MOTAMII_STORAGE_SIZE_UNKNOWN: taille du nouveau fichier inconnue. Envoi bloqué par sécurité.';
+  end if;
+
+  v_new_size := coalesce(new.metadata->>'size', new.metadata->>'contentLength')::bigint;
+
+  if tg_op = 'INSERT' then
+    select count(*) into v_unknown
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and not (coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+);
+
+  if v_unknown > 0 then
+    raise exception 'MOTAMII_STORAGE_SIZE_UNKNOWN: impossible de vérifier la taille de certains fichiers. Envoi bloqué par sécurité.';
+  end if;
+
+  select coalesce(sum(
+    case
+      when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+        then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+      else 0
+    end
+  ), 0)::bigint
+  into v_used
+  from storage.objects
+  where bucket_id = 'motamii-files';
+
+  return jsonb_build_object(
+    'used_bytes', v_used,
+    'limit_bytes', v_limit,
+    'available_bytes', greatest(v_limit - v_used, 0)
+  );
+end;
+$$;
+
+revoke all on function public.motamii_storage_usage() from public, anon;
+grant execute on function public.motamii_storage_usage() to authenticated;
+
+create or replace function public.motamii_enforce_storage_cap()
+returns trigger
+language plpgsql
+security definer
+set search_path = storage, public, pg_temp
+as $$
+declare
+  v_limit bigint := 734003200;
+  v_used bigint;
+  v_new_size bigint;
+begin
+  if new.bucket_id <> 'motamii-files' then
+    return new;
+  end if;
+
+  -- Un seul calcul de quota à la fois : évite le dépassement par envois simultanés.
+  perform pg_advisory_xact_lock(7340032, 1);
+
+  v_new_size := case
+    when coalesce(new.metadata->>'size', new.metadata->>'contentLength') ~ '^[0-9]+$'
+      then coalesce(new.metadata->>'size', new.metadata->>'contentLength')::bigint
+    else 0
+  end;
+
+  if tg_op = 'INSERT' then
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+);
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+);
+
+  if v_unknown > 0 then
+    raise exception 'MOTAMII_STORAGE_SIZE_UNKNOWN: impossible de vérifier la taille de certains fichiers. Envoi bloqué par sécurité.';
+  end if;
+
+  select coalesce(sum(
+    case
+      when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+        then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+      else 0
+    end
+  ), 0)::bigint
+  into v_used
+  from storage.objects
+  where bucket_id = 'motamii-files';
+
+  return jsonb_build_object(
+    'used_bytes', v_used,
+    'limit_bytes', v_limit,
+    'available_bytes', greatest(v_limit - v_used, 0)
+  );
+end;
+$$;
+
+revoke all on function public.motamii_storage_usage() from public, anon;
+grant execute on function public.motamii_storage_usage() to authenticated;
+
+create or replace function public.motamii_enforce_storage_cap()
+returns trigger
+language plpgsql
+security definer
+set search_path = storage, public, pg_temp
+as $$
+declare
+  v_limit bigint := 734003200;
+  v_used bigint;
+  v_new_size bigint;
+begin
+  if new.bucket_id <> 'motamii-files' then
+    return new;
+  end if;
+
+  -- Un seul calcul de quota à la fois : évite le dépassement par envois simultanés.
+  perform pg_advisory_xact_lock(7340032, 1);
+
+  v_new_size := case
+    when coalesce(new.metadata->>'size', new.metadata->>'contentLength') ~ '^[0-9]+$'
+      then coalesce(new.metadata->>'size', new.metadata->>'contentLength')::bigint
+    else 0
+  end;
+
+  if tg_op = 'INSERT' then
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+);
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+);
+
+  if v_unknown > 0 then
+    raise exception 'MOTAMII_STORAGE_SIZE_UNKNOWN: impossible de vérifier la taille de certains fichiers. Envoi bloqué par sécurité.';
+  end if;
+
+  select coalesce(sum(
+    case
+      when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+        then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+      else 0
+    end
+  ), 0)::bigint
+  into v_used
+  from storage.objects
+  where bucket_id = 'motamii-files';
+
+  return jsonb_build_object(
+    'used_bytes', v_used,
+    'limit_bytes', v_limit,
+    'available_bytes', greatest(v_limit - v_used, 0)
+  );
+end;
+$$;
+
+revoke all on function public.motamii_storage_usage() from public, anon;
+grant execute on function public.motamii_storage_usage() to authenticated;
+
+create or replace function public.motamii_enforce_storage_cap()
+returns trigger
+language plpgsql
+security definer
+set search_path = storage, public, pg_temp
+as $$
+declare
+  v_limit bigint := 734003200;
+  v_used bigint;
+  v_new_size bigint;
+begin
+  if new.bucket_id <> 'motamii-files' then
+    return new;
+  end if;
+
+  -- Un seul calcul de quota à la fois : évite le dépassement par envois simultanés.
+  perform pg_advisory_xact_lock(7340032, 1);
+
+  v_new_size := case
+    when coalesce(new.metadata->>'size', new.metadata->>'contentLength') ~ '^[0-9]+$'
+      then coalesce(new.metadata->>'size', new.metadata->>'contentLength')::bigint
+    else 0
+  end;
+
+  if tg_op = 'INSERT' then
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+) then
+    raise exception 'MOTAMII_STORAGE_SIZE_UNKNOWN: taille du nouveau fichier inconnue. Envoi bloqué par sécurité.';
+  end if;
+
+  v_new_size := coalesce(new.metadata->>'size', new.metadata->>'contentLength')::bigint;
+
+  if tg_op = 'INSERT' then
+    select count(*) into v_unknown
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and not (coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+);
+
+  if v_unknown > 0 then
+    raise exception 'MOTAMII_STORAGE_SIZE_UNKNOWN: impossible de vérifier la taille de certains fichiers. Envoi bloqué par sécurité.';
+  end if;
+
+  select coalesce(sum(
+    case
+      when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+        then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+      else 0
+    end
+  ), 0)::bigint
+  into v_used
+  from storage.objects
+  where bucket_id = 'motamii-files';
+
+  return jsonb_build_object(
+    'used_bytes', v_used,
+    'limit_bytes', v_limit,
+    'available_bytes', greatest(v_limit - v_used, 0)
+  );
+end;
+$$;
+
+revoke all on function public.motamii_storage_usage() from public, anon;
+grant execute on function public.motamii_storage_usage() to authenticated;
+
+create or replace function public.motamii_enforce_storage_cap()
+returns trigger
+language plpgsql
+security definer
+set search_path = storage, public, pg_temp
+as $$
+declare
+  v_limit bigint := 734003200;
+  v_used bigint;
+  v_new_size bigint;
+begin
+  if new.bucket_id <> 'motamii-files' then
+    return new;
+  end if;
+
+  -- Un seul calcul de quota à la fois : évite le dépassement par envois simultanés.
+  perform pg_advisory_xact_lock(7340032, 1);
+
+  v_new_size := case
+    when coalesce(new.metadata->>'size', new.metadata->>'contentLength') ~ '^[0-9]+$'
+      then coalesce(new.metadata->>'size', new.metadata->>'contentLength')::bigint
+    else 0
+  end;
+
+  if tg_op = 'INSERT' then
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+);
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+);
+
+  if v_unknown > 0 then
+    raise exception 'MOTAMII_STORAGE_SIZE_UNKNOWN: impossible de vérifier la taille de certains fichiers. Envoi bloqué par sécurité.';
+  end if;
+
+  select coalesce(sum(
+    case
+      when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+        then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+      else 0
+    end
+  ), 0)::bigint
+  into v_used
+  from storage.objects
+  where bucket_id = 'motamii-files';
+
+  return jsonb_build_object(
+    'used_bytes', v_used,
+    'limit_bytes', v_limit,
+    'available_bytes', greatest(v_limit - v_used, 0)
+  );
+end;
+$$;
+
+revoke all on function public.motamii_storage_usage() from public, anon;
+grant execute on function public.motamii_storage_usage() to authenticated;
+
+create or replace function public.motamii_enforce_storage_cap()
+returns trigger
+language plpgsql
+security definer
+set search_path = storage, public, pg_temp
+as $$
+declare
+  v_limit bigint := 734003200;
+  v_used bigint;
+  v_new_size bigint;
+begin
+  if new.bucket_id <> 'motamii-files' then
+    return new;
+  end if;
+
+  -- Un seul calcul de quota à la fois : évite le dépassement par envois simultanés.
+  perform pg_advisory_xact_lock(7340032, 1);
+
+  v_new_size := case
+    when coalesce(new.metadata->>'size', new.metadata->>'contentLength') ~ '^[0-9]+$'
+      then coalesce(new.metadata->>'size', new.metadata->>'contentLength')::bigint
+    else 0
+  end;
+
+  if tg_op = 'INSERT' then
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_unknown > 0 then
+    raise exception 'MOTAMII_STORAGE_SIZE_UNKNOWN: taille de fichiers existants inconnue. Envoi bloqué par sécurité.';
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+);
+
+  if v_unknown > 0 then
+    raise exception 'MOTAMII_STORAGE_SIZE_UNKNOWN: impossible de vérifier la taille de certains fichiers. Envoi bloqué par sécurité.';
+  end if;
+
+  select coalesce(sum(
+    case
+      when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+        then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+      else 0
+    end
+  ), 0)::bigint
+  into v_used
+  from storage.objects
+  where bucket_id = 'motamii-files';
+
+  return jsonb_build_object(
+    'used_bytes', v_used,
+    'limit_bytes', v_limit,
+    'available_bytes', greatest(v_limit - v_used, 0)
+  );
+end;
+$$;
+
+revoke all on function public.motamii_storage_usage() from public, anon;
+grant execute on function public.motamii_storage_usage() to authenticated;
+
+create or replace function public.motamii_enforce_storage_cap()
+returns trigger
+language plpgsql
+security definer
+set search_path = storage, public, pg_temp
+as $$
+declare
+  v_limit bigint := 734003200;
+  v_used bigint;
+  v_new_size bigint;
+begin
+  if new.bucket_id <> 'motamii-files' then
+    return new;
+  end if;
+
+  -- Un seul calcul de quota à la fois : évite le dépassement par envois simultanés.
+  perform pg_advisory_xact_lock(7340032, 1);
+
+  v_new_size := case
+    when coalesce(new.metadata->>'size', new.metadata->>'contentLength') ~ '^[0-9]+$'
+      then coalesce(new.metadata->>'size', new.metadata->>'contentLength')::bigint
+    else 0
+  end;
+
+  if tg_op = 'INSERT' then
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+) then
+    raise exception 'MOTAMII_STORAGE_SIZE_UNKNOWN: taille du nouveau fichier inconnue. Envoi bloqué par sécurité.';
+  end if;
+
+  v_new_size := coalesce(new.metadata->>'size', new.metadata->>'contentLength')::bigint;
+
+  if tg_op = 'INSERT' then
+    select count(*) into v_unknown
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and not (coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+);
+
+  if v_unknown > 0 then
+    raise exception 'MOTAMII_STORAGE_SIZE_UNKNOWN: impossible de vérifier la taille de certains fichiers. Envoi bloqué par sécurité.';
+  end if;
+
+  select coalesce(sum(
+    case
+      when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+        then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+      else 0
+    end
+  ), 0)::bigint
+  into v_used
+  from storage.objects
+  where bucket_id = 'motamii-files';
+
+  return jsonb_build_object(
+    'used_bytes', v_used,
+    'limit_bytes', v_limit,
+    'available_bytes', greatest(v_limit - v_used, 0)
+  );
+end;
+$$;
+
+revoke all on function public.motamii_storage_usage() from public, anon;
+grant execute on function public.motamii_storage_usage() to authenticated;
+
+create or replace function public.motamii_enforce_storage_cap()
+returns trigger
+language plpgsql
+security definer
+set search_path = storage, public, pg_temp
+as $$
+declare
+  v_limit bigint := 734003200;
+  v_used bigint;
+  v_new_size bigint;
+begin
+  if new.bucket_id <> 'motamii-files' then
+    return new;
+  end if;
+
+  -- Un seul calcul de quota à la fois : évite le dépassement par envois simultanés.
+  perform pg_advisory_xact_lock(7340032, 1);
+
+  v_new_size := case
+    when coalesce(new.metadata->>'size', new.metadata->>'contentLength') ~ '^[0-9]+$'
+      then coalesce(new.metadata->>'size', new.metadata->>'contentLength')::bigint
+    else 0
+  end;
+
+  if tg_op = 'INSERT' then
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+);
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when coalesce(metadata->>'size', metadata->>'contentLength') ~ '^[0-9]+$'
+          then coalesce(metadata->>'size', metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.motamii_enforce_storage_cap() from public, anon, authenticated;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+);
+
+  if v_unknown > 0 then
+    raise exception 'MOTAMII_STORAGE_SIZE_UNKNOWN: impossible de vérifier la taille de certains fichiers. Envoi bloqué par sécurité.';
   end if;
 
   select coalesce(sum(
