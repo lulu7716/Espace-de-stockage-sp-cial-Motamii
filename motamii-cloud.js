@@ -253,36 +253,44 @@ async function uploadCloudObject(api, file, path, onProgress, originalName = fil
   }
   const { Upload } = await import("https://esm.sh/tus-js-client@4.3.1");
   let storedPath = path;
-  await new Promise(async (resolve, reject) => {
-    const upload = new Upload(file, {
-      endpoint: "https://" + projectRef + ".storage.supabase.co/storage/v1/upload/resumable",
-      retryDelays: [0, 3000, 5000, 10000, 20000],
-      headers: { authorization: "Bearer " + session.access_token, apikey: config.key },
-      metadata: { bucketName: BUCKET, objectName: path, contentType, cacheControl: "3600" },
-      uploadDataDuringCreation: true,
-      removeFingerprintOnSuccess: true,
-      chunkSize: 6 * 1024 * 1024,
-      onError: reject,
-      onProgress: (sent, total) => { if (onProgress) onProgress(sent, total); },
-      onSuccess: resolve
-    });
-    try {
-      const previous = await upload.findPreviousUploads();
-      const previousPath = previous.find(entry => {
-        const candidate = entry.metadata?.objectName;
-        return typeof candidate === "string"
-          && entry.metadata?.bucketName === BUCKET
-          && entry.size === file.size
-          && candidate.startsWith(path.slice(0, path.lastIndexOf("/") + 1))
-          && candidate.endsWith("-" + safeFileName(originalName));
+  try {
+    await new Promise(async (resolve, reject) => {
+      const upload = new Upload(file, {
+        endpoint: "https://" + projectRef + ".storage.supabase.co/storage/v1/upload/resumable",
+        retryDelays: [0, 3000, 5000, 10000, 20000],
+        headers: { authorization: "Bearer " + session.access_token, apikey: config.key },
+        metadata: { bucketName: BUCKET, objectName: path, contentType, cacheControl: "3600" },
+        uploadDataDuringCreation: true,
+        removeFingerprintOnSuccess: true,
+        chunkSize: 6 * 1024 * 1024,
+        onError: reject,
+        onProgress: (sent, total) => { if (onProgress) onProgress(sent, total); },
+        onSuccess: resolve
       });
-      if (previousPath) {
-        storedPath = previousPath.metadata.objectName;
-        upload.resumeFromPreviousUpload(previousPath);
-      }
-      upload.start();
-    } catch (error) { reject(error); }
-  });
+      try {
+        const previous = await upload.findPreviousUploads();
+        const previousPath = previous.find(entry => {
+          const candidate = entry.metadata?.objectName;
+          return typeof candidate === "string"
+            && entry.metadata?.bucketName === BUCKET
+            && entry.size === file.size
+            && candidate.startsWith(path.slice(0, path.lastIndexOf("/") + 1))
+            && candidate.endsWith("-" + safeFileName(originalName));
+        });
+        if (previousPath) {
+          storedPath = previousPath.metadata.objectName;
+          upload.resumeFromPreviousUpload(previousPath);
+        }
+        upload.start();
+      } catch (error) { reject(error); }
+    });
+  } catch (error) {
+    const detail = String(error?.message || error || "");
+    if (detail.includes("MOTAMII_STORAGE_LIMIT")) {
+      throw new Error("Stockage Motamii plein : l'envoi du gros fichier a été bloqué par la protection commune. Supprime définitivement un ancien fichier dans la corbeille, puis réessaie.");
+    }
+    throw error;
+  }
   return storedPath;
 }
 
