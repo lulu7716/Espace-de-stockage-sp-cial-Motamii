@@ -57,20 +57,56 @@ export async function addCloudNote({ name, folder, text, area = "ideas" }) {
   };
   const { data, error } = await getCloudClient()
     .from("motamii_items").insert(row)
-    .select("id,kind,name,folder,note_content,created_at,updated_at").single();
+    .select("id,kind,area,name,folder,note_content,created_at,updated_at").single();
   if (error) throw error;
   return data;
 }
 
-export async function addCloudFile({ file, name, folder, area = "games" }) {
+async function uploadCloudObject(api, file, path, onProgress) {
+  const contentType = file.type || "application/octet-stream";
+  if (file.size <= 6 * 1024 * 1024) {
+    const { error } = await api.storage.from(BUCKET).upload(path, file, { contentType, upsert: false });
+    if (error) throw error;
+    if (onProgress) onProgress(file.size, file.size);
+    return;
+  }
+  const { data: sessionData, error: sessionError } = await api.auth.getSession();
+  if (sessionError) throw sessionError;
+  const session = sessionData.session;
+  if (!session?.access_token) throw new Error("Ta session a expiré. Reconnecte-toi.");
+  const config = JSON.parse(localStorage.getItem(CONFIG_KEY) || "{}");
+  const projectUrl = new URL(config.url);
+  const projectRef = projectUrl.hostname.split(".")[0];
+  if (!projectRef || !projectUrl.hostname.endsWith(".supabase.co")) {
+    throw new Error("L'adresse Supabase doit être l'URL standard du projet pour l'envoi des gros fichiers.");
+  }
+  const { Upload } = await import("https://esm.sh/tus-js-client@4.3.1");
+  await new Promise(async (resolve, reject) => {
+    const upload = new Upload(file, {
+      endpoint: "https://" + projectRef + ".storage.supabase.co/storage/v1/upload/resumable",
+      retryDelays: [0, 3000, 5000, 10000, 20000],
+      headers: { authorization: "Bearer " + session.access_token, apikey: config.key },
+      metadata: { bucketName: BUCKET, objectName: path, contentType, cacheControl: "3600" },
+      uploadDataDuringCreation: true,
+      removeFingerprintOnSuccess: true,
+      chunkSize: 6 * 1024 * 1024,
+      onError: reject,
+      onProgress: (sent, total) => { if (onProgress) onProgress(sent, total); },
+      onSuccess: resolve
+    });
+    try {
+      const previous = await upload.findPreviousUploads();
+      if (previous.length) upload.resumeFromPreviousUpload(previous[0]);
+      upload.start();
+    } catch (error) { reject(error); }
+  });
+}
+
+export async function addCloudFile({ file, name, folder, area = "games", onProgress }) {
   const user = await getCloudUser();
   const path = user.id + "/" + crypto.randomUUID() + "-" + safeFileName(name || file.name);
   const api = getCloudClient();
-  const { error: uploadError } = await api.storage.from(BUCKET).upload(path, file, {
-    contentType: file.type || "application/octet-stream",
-    upsert: false
-  });
-  if (uploadError) throw uploadError;
+  await uploadCloudObject(api, file, path, onProgress);
   const row = {
     user_id: user.id,
     kind: "file",
@@ -83,7 +119,7 @@ export async function addCloudFile({ file, name, folder, area = "games" }) {
   };
   const { data, error } = await api.from("motamii_items")
     .insert(row)
-    .select("id,kind,name,folder,mime_type,size_bytes,storage_path,created_at,updated_at").single();
+    .select("id,kind,area,name,folder,mime_type,size_bytes,storage_path,created_at,updated_at").single();
   if (error) {
     await api.storage.from(BUCKET).remove([path]);
     throw error;
