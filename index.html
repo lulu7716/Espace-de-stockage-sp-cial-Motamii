@@ -20,7 +20,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
 </head>
 <body>
 <div class="shell">
-<header class="top"><div class="brand"><div class="logo">M</div><span>Motamii</span></div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><a href="./compte.html" class="secondary" style="text-decoration:none">Mon compte</a><div class="local">● Stockage sur cet appareil</div></div></header>
+<header class="top"><div class="brand"><div class="logo">M</div><span>Motamii</span></div><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><a href="./compte.html" class="secondary" style="text-decoration:none">Mon compte</a><span id="accountStatus" class="local">● Compte non connecté</span><button id="signOutBtn" class="secondary" type="button" hidden>Déconnexion</button><div class="local">● Stockage sur cet appareil</div></div></header>
 <section class="hero"><div><div class="eyebrow">Ton espace personnel</div><h1>Tout au même endroit.</h1><p>Range tes fichiers et tes idées dans un espace simple à retrouver.</p></div><button class="primary" id="addBtn">＋ Ajouter un élément</button></section>
 <section class="stats"><div class="stat"><small>Éléments enregistrés</small><strong id="count">0</strong></div><div class="stat"><small>Fichiers</small><strong id="filesCount">0</strong></div><div class="stat"><small>Notes</small><strong id="notesCount">0</strong></div></section>
 <div class="notice" id="storageInfo" style="margin-top:0;margin-bottom:20px">Calcul de l’espace utilisé…</div>
@@ -66,4 +66,31 @@ $('#items').onclick=async e=>{const del=e.target.closest('[data-delete]'),down=e
 $('#search').oninput=render;$('#filter').onchange=render;$('#folderFilter').onchange=render;$('#sortOrder').onchange=render;
 (async()=>{if(!('indexedDB'in window)){alert('Ce navigateur ne prend pas en charge le stockage local nécessaire.');return}await openDB();await render();await updateStorageInfo()})().catch(()=>alert("Le stockage local n'a pas pu être ouvert dans ce navigateur."));
 </script>
+
+<script type="module">
+const status=document.getElementById("accountStatus");
+const out=document.getElementById("signOutBtn");
+try{
+ const config=JSON.parse(localStorage.getItem("motamii-supabase-public-config")||"{}");
+ if(config.url&&config.key){
+  const {createClient}=await import("https://esm.sh/@supabase/supabase-js@2");
+  const client=createClient(config.url,config.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  const refresh=async()=>{
+   const {data}=await client.auth.getUser();
+   if(data.user){status.textContent="● Connecté : "+data.user.email;out.hidden=false}
+   else{status.textContent="● Compte non connecté";out.hidden=true}
+  };
+  await refresh();
+  client.auth.onAuthStateChange(()=>{refresh()});
+  out.addEventListener("click",async()=>{
+   out.disabled=true;
+   const {error}=await client.auth.signOut();
+   out.disabled=false;
+   if(error){status.textContent="Erreur de déconnexion";return}
+   await refresh();
+  });
+ }else{status.textContent="● Compte à configurer"}
+}catch(error){status.textContent="● Compte indisponible";console.warn("Motamii account status:",error)}
+</script>
+
 </body></html>
