@@ -364,7 +364,7 @@ $("cloudBackupRestore").addEventListener("click",async()=>{
     const validId=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
     const ids=new Set();
     for(const note of notes){
-      if(!note||!validId(note.id)||ids.has(note.id)||typeof note.name!=="string"||note.name.length>180||typeof note.folder!=="string"||note.folder.length>40||!["ideas","games"].includes(note.area))throw new Error("Une note de l'inventaire contient des informations invalides. Rien n'a encore été restauré.");
+      if(!note||!validId(note.id)||ids.has(note.id)||typeof note.name!=="string"||note.name.length>180||typeof note.folder!=="string"||note.folder.length>40||!["ideas","games"].includes(note.area)||typeof note.note_content!=="string"||note.note_content.length>5000)throw new Error("Une note de l'inventaire contient des informations invalides. Rien n'a encore été restauré.");
       ids.add(note.id);
     }
     let declaredBytes=0;
@@ -383,7 +383,7 @@ $("cloudBackupRestore").addEventListener("click",async()=>{
         const entry=zip.file(path);
         if(!entry)throw new Error("Contenu de note absent du ZIP.");
         const content=await entry.async("string");
-        if(content.length>5000)throw new Error("Le texte de cette note dépasse la limite de 5 000 caractères.");
+        if(content.length>5000||content!==note.note_content)throw new Error("Le texte de cette note est incomplet ou ne correspond pas au manifeste.");
         await addCloudNote({name:String(note.name||"Note")+" (restauré)",folder:note.folder,area:note.area,category:note.category,text:content});
         addedNotes++;
       }catch(error){failures.push("Note "+(note.name||"sans nom")+" : "+error.message);}
