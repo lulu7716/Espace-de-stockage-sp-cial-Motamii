@@ -39,7 +39,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
     <form id="cloudFileForm" class="stat" style="padding:14px">
       <strong>Ajouter un fichier</strong>
       <label for="cloudFileArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudFileArea" class="filter" style="width:100%"><option value="games">Fichiers de jeux</option><option value="ideas">Espace Idées</option></select><label for="cloudFileCategory">Catégorie</label><select id="cloudFileCategory" class="filter"><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><label for="cloudFile" style="display:block;margin:10px 0 5px">Photo ou fichier</label>
-      <input id="cloudFile" type="file" multiple required style="max-width:100%"><div id="cloudFileSummary" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:6px">Les fichiers de plus de 6 Mo utilisent un envoi par morceaux avec reprise si la connexion coupe. Sur le forfait gratuit Supabase, la limite habituelle est de 50 Mo par fichier ; vérifie les limites de ton projet avant les gros envois.</div><div id="cloudUploadProgress" class="meta" role="status" aria-live="polite" style="margin-top:8px"></div>
+      <input id="cloudFile" type="file" multiple required style="max-width:100%"><div id="cloudFileSummary" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:6px">Les fichiers sont envoyés un par un pour limiter la charge. Les fichiers de plus de 6 Mo utilisent un envoi par morceaux avec reprise si la connexion coupe. Sur le forfait gratuit Supabase, la limite habituelle est de 50 Mo par fichier ; vérifie les limites de ton projet avant les gros envois.</div><div id="cloudUploadProgress" class="meta" role="status" aria-live="polite" style="margin-top:8px"></div>
       <label for="cloudFileFolder" style="display:block;margin:10px 0 5px">Dossier</label>
       <input id="cloudFileFolder" maxlength="40" value="Général" style="width:100%">
       <button class="primary small" type="submit" style="margin-top:12px">Envoyer dans le cloud</button>
@@ -252,7 +252,9 @@ $("cloudBackupZip").addEventListener("click",async()=>{
   if(!currentUserId){$("cloudBackupStatus").textContent="Connecte-toi au cloud avant de créer une sauvegarde.";return;}
   if(!own.length){$("cloudBackupStatus").textContent="Aucun élément personnel à sauvegarder.";return;}
   const totalBytes=files.reduce((sum,item)=>sum+(Number(item.size_bytes)||0),0);
-  if(totalBytes>500*1024*1024 && !confirm("Cette sauvegarde représente environ "+formatBytes(totalBytes)+". Elle peut demander beaucoup de mémoire à ton navigateur. Continuer ?"))return;
+  const zipSafetyLimit=100*1024*1024;
+  if(totalBytes>zipSafetyLimit){$("cloudBackupStatus").textContent="Cette sauvegarde dépasse 100 Mo. Pour éviter de saturer la mémoire et de trop solliciter ton appareil, télécharge les fichiers un par un depuis la bibliothèque ; les notes et l’inventaire restent exportables en JSON.";return;}
+  if(totalBytes>40*1024*1024 && !confirm("Cette sauvegarde représente environ "+formatBytes(totalBytes)+". La création d’un ZIP sollicite la mémoire et le processeur. Ferme les autres applications et continue uniquement si ton appareil reste réactif."))return;
   button.disabled=true;
   $("cloudBackupStatus").textContent="Préparation de la sauvegarde…";
   try{
@@ -306,7 +308,7 @@ $("cloudBackupRestore").addEventListener("click",async()=>{
   const status=$("cloudBackupStatus");
   if(!currentUserId){status.textContent="Connecte-toi au cloud avant de restaurer.";return;}
   if(!selected){status.textContent="Choisis d'abord un fichier ZIP Motamii.";return;}
-  if(selected.size>1024*1024*1024){status.textContent="Cette archive dépasse 1 Go. Utilise une archive plus petite pour éviter de saturer ton appareil.";return;}
+  if(selected.size>100*1024*1024){status.textContent="Cette archive dépasse 100 Mo. Pour protéger la mémoire de ton appareil, utilise une sauvegarde plus petite.";return;}
   if(!confirm("La restauration va ajouter les éléments de cette sauvegarde à ton compte. Elle ne supprimera aucun élément existant. Continuer ?"))return;
   button.disabled=true;
   let addedNotes=0,addedFiles=0,failures=[];
@@ -322,6 +324,8 @@ $("cloudBackupRestore").addEventListener("click",async()=>{
     const notes=Array.isArray(manifest.notes)?manifest.notes:[];
     const files=Array.isArray(manifest.files)?manifest.files:[];
     if(notes.length+files.length>5000)throw new Error("Cette archive contient trop d'éléments pour une restauration en une seule fois.");
+    const declaredBytes=files.reduce((sum,item)=>sum+Math.max(0,Number(item?.size_bytes)||0),0);
+    if(declaredBytes>100*1024*1024)throw new Error("Le contenu annoncé dépasse 100 Mo. Cette restauration est bloquée pour éviter de saturer la mémoire de l’appareil.");
     const safePart=value=>String(value||"Sans_dossier").replace(/[\\/:*?"<>|]/g,"_").slice(0,80)||"Sans_dossier";
     status.textContent="Vérification de la sauvegarde : "+notes.length+" note(s), "+files.length+" fichier(s)…";
     for(const note of notes){
