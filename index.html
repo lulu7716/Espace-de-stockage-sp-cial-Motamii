@@ -408,7 +408,11 @@ $("cloudBackupRestore").addEventListener("click",async()=>{
     }
     await refresh();
     status.textContent="Restauration terminée : "+addedNotes+" note(s) et "+addedFiles+" fichier(s) ajoutés. "+failures.length+" échec(s). "+(failures.length?failures.slice(0,5).join(" | "):"Vérifie quelques fichiers téléchargés avant de supprimer l'archive.");
-  }catch(error){status.textContent="Restauration impossible : "+error.message;}
+  }catch(error){
+    status.textContent=(addedNotes||addedFiles)
+      ? "Restauration interrompue : "+addedNotes+" note(s) et "+addedFiles+" fichier(s) ont déjà été ajoutés. "+error.message+" Vérifie ta bibliothèque avant de relancer le ZIP pour éviter les doublons."
+      : "Restauration impossible : "+error.message;
+  }
   finally{button.disabled=false;}
 });
 $("cloudBackupExport").addEventListener("click",()=>{
