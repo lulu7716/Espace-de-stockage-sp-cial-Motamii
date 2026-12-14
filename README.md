@@ -135,3 +135,5 @@ Pour activer cette fonction, exécute à nouveau l'intégralité de `SUPABASE_SE
 ## Sauvegardes et récupération
 
 Dans l'espace cloud, le bouton **Exporter mes notes et mon inventaire** télécharge un fichier JSON contenant les notes personnelles et la liste descriptive des fichiers. Ce manifeste ne contient pas les fichiers eux-mêmes. Pour une vraie copie des contenus, télécharge chaque fichier depuis Motamii et conserve les copies sur un autre appareil ou support. Vérifie que les copies s'ouvrent. Les fichiers partagés reçus ne sont pas inclus dans l'export personnel. Les téléchargements cloud comparent maintenant la taille reçue à la taille enregistrée. Les petits envois réessaient jusqu'à trois fois en cas d'erreur ; les gros envois conservent leur mécanisme de reprise TUS.
+
+La suppression cloud vérifie aussi que l'élément appartient au compte connecté. Pour un fichier, Motamii retire d'abord sa fiche ; si la suppression du contenu échoue, il tente de restaurer la fiche afin que l'élément reste visible. Cette protection réduit le risque de disparition accidentelle, mais ne remplace pas une sauvegarde indépendante.
