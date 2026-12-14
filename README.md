@@ -14,6 +14,8 @@ Motamii propose deux espaces distincts : un stockage local IndexedDB sur l'appar
 
 **Mode sans paiement :** Motamii utilise Supabase Free pour le cloud. Le stockage R2 est désactivé dans l'application, car les dépassements de quotas R2 peuvent être facturés. Ne configure pas R2 si tu ne veux absolument rien payer. La capacité cloud reste limitée aux quotas gratuits Supabase.
 
+**Protection de capacité :** Motamii prévoit un plafond applicatif commun de 700 Mio sur le bucket privé, une limite de 50 Mio par fichier, un compteur partagé et un blocage des envois lorsque la place manque. Le contrôle SQL doit être installé depuis `SUPABASE_SETUP.sql` avant tout usage cloud ; tant qu'il ne l'est pas, les envois sont bloqués. La suppression définitive d'un fichier (et non sa simple mise à la corbeille) est nécessaire pour libérer de l'espace. Détails et précautions dans le guide de configuration.
+
 ## Préparation du stockage cloud avec Supabase
 
 Le fichier [SUPABASE_SETUP.sql](./SUPABASE_SETUP.sql) prépare :
