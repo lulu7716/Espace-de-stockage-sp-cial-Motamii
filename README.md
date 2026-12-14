@@ -10,7 +10,8 @@ La version actuelle conserve les éléments dans IndexedDB, sur l'appareil utili
 
 Le fichier [SUPABASE_SETUP.sql](./SUPABASE_SETUP.sql) prépare :
 - une table privée pour les métadonnées des fichiers et les notes ;
-- les règles Row Level Security (RLS) pour que chaque compte ne puisse lire et modifier que ses propres éléments ;
+- les règles Row Level Security (RLS) pour isoler chaque bibliothèque, avec accès en lecture aux seuls éléments explicitement partagés ;
+- les profils privés et codes d’invitation, ainsi que les autorisations révocables entre comptes ;
 - un bucket Storage privé nommé `motamii-files` ;
 - des règles de stockage qui isolent les fichiers dans un dossier portant l'identifiant du compte.
 
@@ -22,7 +23,7 @@ Le fichier [SUPABASE_SETUP.sql](./SUPABASE_SETUP.sql) prépare :
 4. Vérifie que le bucket `motamii-files` est privé et que les politiques sont actives.
 5. Garde les clés secrètes côté serveur. Ne publie jamais de clé `service_role` dans le site et ne partage pas de mot de passe.
 
-Cette étape prépare la base sécurisée, mais ne connecte pas encore le site à Supabase. L'intégration nécessitera ensuite l'URL du projet et la clé publique `anon`/publishable, ainsi qu'un système d'authentification correctement configuré. Ne dépose pas de fichiers personnels ou sensibles tant que l'intégration et les tests de sécurité ne sont pas terminés.
+Le site dispose maintenant de la page de compte et de la couche cloud. Il faut toutefois configurer le projet, exécuter ce SQL et tester les opérations avant d’y déposer de vrais fichiers personnels.
 
 ## Sécurité
 
@@ -35,7 +36,7 @@ Deux fichiers de base sont disponibles :
 - `supabase-config.example.js` : modèle de configuration sans aucune clé réelle ;
 - `supabase-auth.js` : fonctions de connexion, déconnexion, lecture de session et inscription contrôlée.
 
-L'inscription est volontairement désactivée (`ALLOW_SIGN_UP = false`). Le module n'est pas encore relié à l'interface ni aux opérations de fichiers. Pour l'activer, il faudra créer un projet Supabase, copier le modèle en `supabase-config.js`, renseigner uniquement l'URL et la clé publique, puis vérifier les réglages d'authentification et les politiques de sécurité. Le fichier personnel `supabase-config.js` ne doit pas être publié dans GitHub.
+Ce module est conservé comme base technique. La page `compte.html` utilise la configuration publique enregistrée sur l'appareil et gère la connexion et la création de compte. Ne publie jamais de clé secrète ou `service_role`.
 
 N'utilise jamais de clé `service_role` dans le navigateur. Ne partage aucun mot de passe ou secret dans une conversation.
 
@@ -46,7 +47,7 @@ La page `compte.html` fournit une interface de connexion et de création de comp
 
 La page demande l'URL Supabase et la clé publique publishable/anon, puis les conserve dans le stockage local du navigateur. Le mot de passe n'est pas enregistré par cette page. La création de compte peut être soumise à la confirmation d'adresse e-mail selon les réglages Supabase.
 
-**Limite actuelle :** l'authentification est une première brique indépendante. Elle n'a pas encore été reliée à l'affichage ni aux opérations de fichiers dans `index.html`. Les fichiers restent stockés localement sur l'appareil. Ne considère pas encore Motamii comme un coffre-fort cloud.
+La page de compte est reliée à l'authentification utilisée par l'espace cloud. La configuration Supabase doit être renseignée sur chaque appareil utilisé.
 
 ## Hébergement gratuit
 
@@ -65,7 +66,7 @@ Le fichier `motamii-cloud.js` ajoute les opérations Supabase privées :
 
 Le module applique les requêtes à l'utilisateur connecté et s'appuie sur les politiques RLS et Storage définies dans `SUPABASE_SETUP.sql`.
 
-**À ne pas confondre avec une synchronisation déjà active :** cette couche est créée, mais l'interface principale utilise encore IndexedDB et n'appelle pas encore ces fonctions. La prochaine étape sera de relier les boutons et l'affichage à ce service, puis de tester les opérations avec deux comptes de test autorisés. N'utilise pas de vrais fichiers privés avant ces tests.
+La partie cloud de `index.html` appelle désormais ce service. Le stockage IndexedDB local reste séparé et ne se copie pas automatiquement dans le cloud. Les opérations réelles restent à tester après configuration de Supabase.
 
 
 ## Interface cloud reliée
@@ -116,3 +117,13 @@ Le SQL active et force RLS sur la table, retire les privilèges SQL du rôle `an
 Fais configurer et vérifier le projet Supabase avec un parent. Dans les réglages Auth de Supabase, garde la confirmation d'adresse e-mail activée et limite les inscriptions si l'espace doit rester privé. Pour la récupération du mot de passe, ajoute l'adresse de la page `compte.html` aux URL de redirection autorisées du projet. N'envoie jamais de mot de passe ni de clé secrète dans une conversation ou dans le dépôt GitHub.
 
 Attention : ces changements de code et le SQL doivent encore être appliqués et testés dans le vrai projet Supabase avant de considérer le cloud comme opérationnel.
+
+## Partage privé entre comptes
+
+Chaque compte possède un code Motamii individuel généré par Supabase. Le propriétaire peut partager un élément précis en saisissant le code de l'autre compte depuis le bouton **Partager** de sa carte. Les fichiers et notes reçus apparaissent dans **Éléments partagés avec moi** ; le destinataire peut lire les notes et télécharger ou prévisualiser les fichiers, sans pouvoir modifier ni supprimer l'original.
+
+Le propriétaire voit ses partages envoyés et peut utiliser **Retirer l'accès**. Le partage est limité à l'élément choisi : aucun lien public n'est créé et le bucket Storage reste privé. Le SQL crée les profils, les codes, la table de partages, les fonctions RPC contrôlées et les politiques RLS/Storage correspondantes. Les comptes existants reçoivent aussi un profil lors de l'exécution du script.
+
+Pour activer cette fonction, exécute à nouveau l'intégralité de `SUPABASE_SETUP.sql` dans le SQL Editor Supabase. Le script utilise des créations conditionnelles et remplace les politiques/fonctions concernées. Les deux personnes doivent disposer de leur propre compte Motamii et avoir configuré le même projet Supabase sur leur appareil. Ne partage ton code qu'avec une personne de confiance : il sert à identifier ton compte pour les invitations.
+
+**À vérifier avant usage réel :** créer deux comptes de test, copier le code du destinataire, partager un fichier et une note, vérifier que le second compte ne peut que les lire/télécharger, puis retirer l'accès et confirmer que le téléchargement échoue. Ces tests n'ont pas encore été exécutés sur un projet Supabase réel.
