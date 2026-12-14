@@ -175,6 +175,35 @@ export async function listCloudItems() {
   return data || [];
 }
 
+export async function listCloudFolders() {
+  const user = await getCloudUser();
+  const { data, error } = await getCloudClient()
+    .from("motamii_folders")
+    .select("id,user_id,area,name,created_at")
+    .eq("user_id", user.id)
+    .order("name", { ascending: true });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function createCloudFolder({ name, area = "games" }) {
+  const user = await getCloudUser();
+  const cleanName = String(name || "").normalize("NFC").trim();
+  if (!cleanName || cleanName.length > 40) {
+    throw new Error("Le nom du dossier doit contenir entre 1 et 40 caractères.");
+  }
+  const { data, error } = await getCloudClient()
+    .from("motamii_folders")
+    .insert({ user_id: user.id, area: area === "ideas" ? "ideas" : "games", name: cleanName })
+    .select("id,user_id,area,name,created_at")
+    .single();
+  if (error) {
+    if (error.code === "23505") throw new Error("Ce dossier existe déjà dans cet espace.");
+    throw error;
+  }
+  return data;
+}
+
 export async function listTrashItems() {
   const user = await getCloudUser();
   const { data, error } = await getCloudClient()
