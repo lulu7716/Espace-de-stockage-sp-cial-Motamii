@@ -39,7 +39,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
     <form id="cloudFileForm" class="stat" style="padding:14px">
       <strong>Ajouter un fichier</strong>
       <label for="cloudFileArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudFileArea" class="filter" style="width:100%"><option value="games">Fichiers de jeux</option><option value="ideas">Espace Idées</option></select><label for="cloudFileCategory">Catégorie</label><select id="cloudFileCategory" class="filter"><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><label for="cloudFile" style="display:block;margin:10px 0 5px">Photo ou fichier</label>
-      <input id="cloudFile" type="file" multiple required style="max-width:100%"><div id="cloudFileSummary" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:6px">Les fichiers de plus de 6 Mo utilisent un envoi par morceaux avec reprise si la connexion coupe.</div><div id="cloudUploadProgress" class="meta" role="status" aria-live="polite" style="margin-top:8px"></div>
+      <input id="cloudFile" type="file" multiple required style="max-width:100%"><div id="cloudFileSummary" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:6px">Les fichiers de plus de 6 Mo utilisent un envoi par morceaux avec reprise si la connexion coupe. Sur le forfait gratuit Supabase, la limite habituelle est de 50 Mo par fichier ; vérifie les limites de ton projet avant les gros envois.</div><div id="cloudUploadProgress" class="meta" role="status" aria-live="polite" style="margin-top:8px"></div>
       <label for="cloudFileFolder" style="display:block;margin:10px 0 5px">Dossier</label>
       <input id="cloudFileFolder" maxlength="40" value="Général" style="width:100%">
       <button class="primary small" type="submit" style="margin-top:12px">Envoyer dans le cloud</button>
@@ -385,6 +385,8 @@ $("cloudFileForm").addEventListener("submit",async e=>{
   e.preventDefault();const files=Array.from($("cloudFile").files||[]);if(!files.length)return;
   const button=e.submitter;button.disabled=true;
   const area=$("cloudFileArea").value,folder=$("cloudFileFolder").value.trim()||"Général";
+  const largeForFree=files.filter(file=>file.size>50*1024*1024);
+  if(largeForFree.length && !confirm(largeForFree.length+" fichier(s) dépassent 50 Mo. La limite par fichier du forfait gratuit Supabase est généralement de 50 Mo ; ton projet peut avoir une limite différente selon son offre et ses réglages. Continuer quand même ?"))return;
   let completed=0,failed=[],failedFiles=[];
   try {
     for(const file of files) {
@@ -420,7 +422,7 @@ $("cloudFileForm").addEventListener("submit",async e=>{
     else say(completed+" fichier(s) envoyé(s), "+failed.length+" échec(s). Les fichiers en échec restent sélectionnés pour un nouvel essai : "+failed.join(" | "));
     if(!failed.length) $("cloudUploadProgress").textContent="";
     await refresh();
-  }  } finally {button.disabled=false;}
+  } finally {button.disabled=false;}
 });
 $("cloudNoteForm").addEventListener("submit",async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;say("Enregistrement de la note…");
