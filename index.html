@@ -62,7 +62,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
       <button class="primary small" type="submit" style="margin-top:12px">Enregistrer la note</button>
     </form>
   </div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:18px 0"><input id="cloudSearch" class="filter" type="search" placeholder="Rechercher un fichier, dossier…"><select id="cloudCategoryFilter" class="filter"><option value="">Toutes les catégories</option><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><select id="cloudSort" class="filter"><option value="newest">Plus récents</option><option value="oldest">Plus anciens</option><option value="az">Nom A à Z</option><option value="za">Nom Z à A</option><option value="largest">Plus volumineux</option></select></div><p id="cloudFilterCount" class="meta">Tous les éléments</p><div class="cloud-columns"><section class="cloud-space" id="cloudIdeasSpace"><div class="eyebrow">01 · Inspiration</div><h3>💡 Espace Idées</h3><p class="meta">Images, notes, concepts et inspirations de jeux.</p><div id="cloudIdeas" class="cloud-list"></div></section><section class="cloud-space" id="cloudGamesSpace"><div class="eyebrow">02 · Bibliothèque</div><h3>🎮 Fichiers de jeux</h3><p class="meta">Projets, archives ZIP, ressources et fichiers de jeux.</p><div id="cloudGames" class="cloud-list"></div></section></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:18px 0"><input id="cloudSearch" class="filter" type="search" placeholder="Rechercher un fichier, dossier…"><select id="cloudCategoryFilter" class="filter"><option value="">Toutes les catégories</option><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><select id="cloudSort" class="filter"><option value="newest">Plus récents</option><option value="oldest">Plus anciens</option><option value="az">Nom A à Z</option><option value="za">Nom Z à A</option><option value="largest">Plus volumineux</option></select></div><p id="cloudFilterCount" class="meta">Tous les éléments</p><section id="cloudOpenedFolderView" class="cloud-space" style="display:none;margin:14px 0"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 id="cloudOpenedFolderTitle">📂 Dossier</h3><button id="cloudBackToFolders" class="secondary" type="button">← Tous les fichiers</button></div><div id="cloudOpenedFolderItems" class="cloud-list"></div></section><div id="cloudMainColumns" class="cloud-columns"><section class="cloud-space" id="cloudIdeasSpace"><div class="eyebrow">01 · Inspiration</div><h3>💡 Espace Idées</h3><p class="meta">Images, notes, concepts et inspirations de jeux.</p><div id="cloudIdeas" class="cloud-list"></div></section><section class="cloud-space" id="cloudGamesSpace"><div class="eyebrow">02 · Bibliothèque</div><h3>🎮 Fichiers de jeux</h3><p class="meta">Projets, archives ZIP, ressources et fichiers de jeux.</p><div id="cloudGames" class="cloud-list"></div></section></div>
   <section class="cloud-space" id="cloudBackupSpace" style="margin-top:18px"><div class="eyebrow">Sauvegarde & récupération</div><h3>🛡️ Protéger mes données</h3><p class="meta">Exporte tes notes et l’inventaire de tes fichiers dans un fichier JSON. Pour conserver le contenu réel des fichiers, utilise aussi le bouton « Télécharger » sur chaque fichier et garde les copies sur un autre appareil ou support.</p><button class="secondary" id="cloudBackupExport" type="button">Exporter mes notes et mon inventaire</button> <button class="secondary" id="cloudBackupZip" type="button">Créer une sauvegarde complète ZIP</button><p class="meta" style="margin-top:10px">La sauvegarde ZIP est limitée à 100 Mo de fichiers au total pour réduire la mémoire et le travail du processeur ; au-delà, télécharge les fichiers un par un. La restauration ZIP est également limitée à 100 Mo. La compression ZIP est désactivée car les images, vidéos et archives sont souvent déjà compressées : cela évite un calcul inutile. La sauvegarde ZIP inclut uniquement tes éléments personnels, pas les fichiers reçus en partage. La sauvegarde automatique du fournisseur dépend de ton offre Supabase. Motamii ne remplace pas une copie indépendante.</p><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px"><label for="cloudBackupRestoreFile">Restaurer depuis un ZIP :</label><input id="cloudBackupRestoreFile" type="file" accept=".zip,application/zip"></div><button class="secondary" id="cloudBackupRestore" type="button" style="margin-top:10px">Vérifier et restaurer cette sauvegarde</button><div id="cloudBackupStatus" class="meta" role="status" aria-live="polite"></div></section><section class="cloud-space" id="cloudTrashSpace" style="margin-top:18px">
   <div class="eyebrow">03 · Récupération</div>
   <h3>🗑️ Corbeille</h3>
@@ -271,8 +271,8 @@ function renderCloudFolders(){
       openedCloudFolder=folder;
       $("cloudFileArea").value=folder.area;$("cloudNoteArea").value=folder.area;
       $("cloudFileFolder").value=folder.name;$("cloudNoteFolder").value=folder.name;
-      renderCloudFolders();
-      renderCloudItems();
+      renderCloudFolders();renderCloudItems();
+      $("cloudOpenedFolderView").scrollIntoView({behavior:"smooth",block:"nearest"});
       say("Dossier « "+folder.name+" » ouvert.");
     });
     button.title="Clic rapide : ouvrir le dossier · Maintenir : supprimer le dossier";
@@ -290,34 +290,32 @@ function renderCloudFolders(){
   });
 }
 function renderCloudItems(){
-  const q=$("cloudSearch").value.trim().toLocaleLowerCase("fr"), cat=$("cloudCategoryFilter").value, sort=$("cloudSort").value;
+  const q=$("cloudSearch").value.trim().toLocaleLowerCase("fr"),cat=$("cloudCategoryFilter").value,sort=$("cloudSort").value;
   const own=allCloudItems.filter(x=>x.user_id===currentUserId);
   let items=own.filter(x=>{
     const hay=[x.name,x.folder,x.category,x.note_content].join(" ").toLocaleLowerCase("fr");
-    const matchesSearch=!q||hay.includes(q),matchesCategory=!cat||x.category===cat;
-    const matchesFolder=!openedCloudFolder||(x.area===openedCloudFolder.area&&(x.folder||"Général").toLocaleLowerCase("fr")===openedCloudFolder.name.toLocaleLowerCase("fr"));
-    return matchesSearch&&matchesCategory&&matchesFolder;
+    const inFolder=!openedCloudFolder||(x.area===openedCloudFolder.area&&(x.folder||"Général").toLocaleLowerCase("fr")===openedCloudFolder.name.toLocaleLowerCase("fr"));
+    return inFolder&&(!q||hay.includes(q))&&(!cat||x.category===cat);
   });
   items.sort((a,b)=>{if(sort==="az")return (a.name||"").localeCompare(b.name||"","fr");if(sort==="za")return (b.name||"").localeCompare(a.name||"","fr");if(sort==="largest")return (b.size_bytes||0)-(a.size_bytes||0);const d=new Date(a.created_at||0)-new Date(b.created_at||0);return sort==="oldest"?d:-d;});
   ideasList.replaceChildren();gamesList.replaceChildren();
+  const folderView=$("cloudOpenedFolderView"),mainColumns=$("cloudMainColumns");
   if(openedCloudFolder){
-    (openedCloudFolder.area==="ideas"?ideasList:gamesList).append(...items.map(x=>cardFor(x)));
-    const heading=document.createElement("strong");
-    heading.textContent="📂 "+openedCloudFolder.name+" — "+items.length+" élément(s)";
-    const back=makeButton("← Tous les fichiers",()=>{
-      openedCloudFolder=null;renderCloudFolders();renderCloudItems();
-    });
-    back.className="secondary";
-    $("cloudFilterCount").replaceChildren(heading,back);
-    if(!items.length){const empty=document.createElement("p");empty.className="meta";empty.textContent="Ce dossier est vide pour le moment."; (openedCloudFolder.area==="ideas"?ideasList:gamesList).append(empty);}
-    $("cloudIdeasSpace").hidden=openedCloudFolder.area!=="ideas";
-    $("cloudGamesSpace").hidden=openedCloudFolder.area!=="games";
+    folderView.style.display="block";mainColumns.style.display="none";
+    $("cloudOpenedFolderTitle").textContent="📂 "+openedCloudFolder.name+" — "+items.length+" élément(s)";
+    $("cloudOpenedFolderItems").replaceChildren();
+    if(items.length)items.forEach(item=>$("cloudOpenedFolderItems").append(cardFor(item)));
+    else{const empty=document.createElement("p");empty.className="meta";empty.textContent="Ce dossier est vide pour le moment."; $("cloudOpenedFolderItems").append(empty);}
+    $("cloudFilterCount").textContent=items.length+" élément(s) dans « "+openedCloudFolder.name+" »";
   }else{
-    $("cloudIdeasSpace").hidden=false;$("cloudGamesSpace").hidden=false;
+    folderView.style.display="none";mainColumns.style.display="";
     items.forEach(x=>(x.area==="ideas"?ideasList:gamesList).append(cardFor(x)));
     $("cloudFilterCount").textContent=items.length+" élément(s) affiché(s) sur "+own.length;
   }
 }
+$("cloudBackToFolders").addEventListener("click",()=>{
+  openedCloudFolder=null;renderCloudFolders();renderCloudItems();
+});
 async function refresh(){
   $("cloudRefresh").disabled=true;say("Chargement de ton espace cloud…");
   try{
