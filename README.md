@@ -4,7 +4,7 @@
 
 Ouvre `index.html` dans un navigateur récent. Tu peux ajouter des fichiers, des photos et des notes, les rechercher, les classer dans des dossiers, les prévisualiser, les télécharger, les renommer et les supprimer.
 
-La version actuelle conserve les éléments dans IndexedDB, sur l'appareil utilisé. Elle ne synchronise pas encore les données entre appareils.
+Motamii propose deux espaces distincts : un stockage local IndexedDB sur l'appareil et un espace cloud Supabase accessible après configuration et connexion. Les éléments locaux ne sont pas copiés automatiquement vers le cloud.
 
 ## Préparation du stockage cloud avec Supabase
 
@@ -54,7 +54,7 @@ La page de compte est reliée à l'authentification utilisée par l'espace cloud
 Le site statique peut être publié gratuitement avec GitHub Pages si cette option est activée pour le dépôt. Supabase propose également une offre gratuite avec des quotas et conditions susceptibles d'évoluer. L'hébergement gratuit ne signifie pas stockage illimité : il faudra surveiller les limites de stockage et de trafic.
 
 
-## Couche de stockage cloud (préparation)
+## Couche de stockage cloud
 
 Le fichier `motamii-cloud.js` ajoute les opérations Supabase privées :
 - vérifier la session du compte connecté ;
