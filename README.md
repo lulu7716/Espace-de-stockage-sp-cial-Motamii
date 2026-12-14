@@ -167,3 +167,7 @@ La suppression depuis la bibliothèque cloud déplace désormais l'élément dan
 **Mise à jour d'un projet Supabase déjà configuré :** exécute à nouveau le fichier complet `SUPABASE_SETUP.sql` dans le SQL Editor afin d'ajouter la colonne `deleted_at` et les règles qui masquent les éléments supprimés aux personnes avec qui ils étaient partagés. Le script est prévu pour être réexécuté.
 
 Les aperçus et téléchargements depuis la bibliothèque utilisent désormais des liens signés temporaires du bucket privé. Le navigateur peut ainsi lire ou télécharger directement le fichier au lieu de créer d'abord une copie Blob complète en mémoire dans la page. Les sauvegardes ZIP restent une opération locale en mémoire, d'où leurs limites spécifiques.
+
+### Vérifications automatiques du code
+
+À chaque push ou pull request, GitHub Actions vérifie la syntaxe des fichiers JavaScript et des scripts intégrés à `index.html`. Cela aide à repérer les erreurs de syntaxe avant qu'elles arrivent sur le site. Ce contrôle ne remplace pas les essais réels dans un navigateur ni les tests de connexion à Supabase.
