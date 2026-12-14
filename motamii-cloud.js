@@ -369,14 +369,16 @@ export async function permanentlyDeleteCloudItem(item) {
 
   // Relit la fiche côté serveur : ne se fie pas aux données potentiellement anciennes de l'écran.
   const { data: current, error: readError } = await api.from("motamii_items")
-    .select("id,user_id,kind,storage_path,deleted_at")
+    .select("id,user_id,kind,storage_path,storage_provider,deleted_at")
     .eq("id", item.id).eq("user_id", user.id)
     .not("deleted_at", "is", null).single();
   if (readError) throw readError;
 
   // Supprime d'abord le binaire. Si le stockage refuse, la fiche et ses partages restent intacts.
   if (current.kind === "file" && current.storage_path) {
-    const { error: storageError } = await api.storage.from(BUCKET).remove([current.storage_path]);
+    const storageError = current.storage_provider === "r2"
+      ? await workerRequest("/objects", { method: "DELETE", headers: { "x-motamii-item": current.id } }).then(() => null).catch(error => error)
+      : (await api.storage.from(BUCKET).remove([current.storage_path])).error;
     if (storageError) {
       throw new Error("Le fichier est toujours dans la corbeille : le stockage n'a pas confirmé sa suppression. Réessaie plus tard. Détail : " + storageError.message);
     }
