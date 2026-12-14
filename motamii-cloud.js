@@ -81,7 +81,7 @@ export async function addCloudNote({ name, folder, text, area = "ideas", categor
   return data;
 }
 
-async function uploadCloudObject(api, file, path, onProgress) {
+async function uploadCloudObject(api, file, path, onProgress, originalName = file.name) {
   const contentType = file.type || "application/octet-stream";
   if (file.size <= 6 * 1024 * 1024) {
     let lastError;
@@ -89,7 +89,7 @@ async function uploadCloudObject(api, file, path, onProgress) {
       const { error } = await api.storage.from(BUCKET).upload(path, file, { contentType, upsert: false });
       if (!error) {
         if (onProgress) onProgress(file.size, file.size);
-        return;
+        return path;
       }
       lastError = error;
       if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 1200));
@@ -127,7 +127,7 @@ async function uploadCloudObject(api, file, path, onProgress) {
         const candidate = entry.metadata?.objectName;
         return typeof candidate === "string"
           && candidate.startsWith(path.slice(0, path.indexOf("/") + 1))
-          && candidate.endsWith("-" + safeFileName(file.name));
+          && candidate.endsWith("-" + safeFileName(originalName));
       });
       if (previousPath) {
         storedPath = previousPath.metadata.objectName;
@@ -143,7 +143,7 @@ export async function addCloudFile({ file, name, folder, area = "games", categor
   const user = await getCloudUser();
   const path = user.id + "/" + crypto.randomUUID() + "-" + safeFileName(name || file.name);
   const api = getCloudClient();
-  const storedPath = await uploadCloudObject(api, file, path, onProgress);
+  const storedPath = await uploadCloudObject(api, file, path, onProgress, name || file.name);
   const row = {
     user_id: user.id,
     kind: "file",
