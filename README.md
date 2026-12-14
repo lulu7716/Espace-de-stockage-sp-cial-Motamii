@@ -38,7 +38,7 @@ Après avoir créé et déployé le Worker avec un adulte, ouvre **Mon compte** 
 - Sans adresse Worker, les nouveaux fichiers continuent d'utiliser Supabase Storage.
 - Avec l'adresse Worker configurée, les nouveaux fichiers sont envoyés vers R2 ; les anciennes lignes restent marquées `supabase` et leurs fichiers continuent d'être lus depuis Supabase.
 - Les fichiers de plus de 6 Mio sont envoyés en parties multipart séquentielles de 8 Mio.
-- Les aperçus et téléchargements R2 passent par une réponse Blob dans le navigateur : les très gros fichiers peuvent donc demander de la mémoire disponible.
+- Les aperçus et téléchargements R2 ordinaires utilisent des liens signés temporaires de 2 minutes et un flux direct depuis le Worker. Les sauvegardes ZIP utilisent encore des Blobs pour assembler les fichiers.
 - Les anciens fichiers Supabase ne sont pas déplacés automatiquement. Ne supprime pas l'ancien bucket pendant la migration.
 
 Le code n'a pas encore été testé sur un vrai compte Cloudflare/Supabase. Ne considère pas R2 comme opérationnel avant les essais avec deux comptes : accès privé, partage, révocation, corbeille, suppression définitive et restauration.
