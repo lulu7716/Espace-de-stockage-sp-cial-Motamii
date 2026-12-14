@@ -51,6 +51,21 @@ require("!item.deleted_at" in delete_fn, "La suppression définitive doit exiger
 require("await api.from(\"motamii_items\")" in delete_fn and ".select(" in delete_fn, "La fiche doit être relue côté serveur.")
 require(storage_pos >= 0 and row_delete_pos > storage_pos, "Le binaire doit être supprimé avant la fiche.")
 
+# La page de compte ne doit accepter que des identifiants publics Supabase.
+account = Path("compte.html").read_text(encoding="utf-8")
+safe_config_start = account.find("function isSafeConfig(")
+safe_config_end = account.find("\nfunction connect(", safe_config_start)
+safe_config = account[safe_config_start:safe_config_end] if safe_config_start >= 0 and safe_config_end > safe_config_start else ""
+for fragment, label in [
+    ("u.protocol!=='https:'", "connexion HTTPS obligatoire"),
+    ("u.hostname.endsWith('.supabase.co')", "hôte Supabase obligatoire"),
+    ("u.username || u.password || u.port", "identifiants et ports interdits dans l'URL"),
+    ("key.startsWith('sb_secret_')", "clé secrète Supabase refusée"),
+    ("v.role==='service_role'", "clé service_role refusée"),
+]:
+    require(fragment in safe_config, label + " dans la configuration du compte.")
+require('$("publicKey").value=""' in account, "Le champ de clé doit être vidé après enregistrement.")
+
 if errors:
     for error in errors:
         print("ÉCHEC :", error)
