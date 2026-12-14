@@ -53,10 +53,15 @@ function assertMultipart(uploadId, partNumber) {
   }
 }
 
+function cleanFilename(value) {
+  return String(value || "fichier").split("").map(char =>
+    char === "\\r" || char === "\\n" || char === '"' || char === "\\\\" ? "_" : char
+  ).join("").slice(0, 120) || "fichier";
+}
 function encodeBase64Url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 function decodeBase64Url(value) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
@@ -119,6 +124,7 @@ export default {
         const headers = new Headers();
         object.writeHttpMetadata(headers);
         headers.set("etag", object.httpEtag);
+        headers.set("content-length", String(object.size));
         headers.set("cache-control", "private, no-store");
         const filename = String(payload.filename || "fichier").replace(/[\\r\\n"\\\\]/g, "_").slice(0, 120) || "fichier";
         const disposition = payload.inline ? "inline" : "attachment";
