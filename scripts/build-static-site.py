@@ -5,7 +5,7 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
-ASSETS = ("index.html", "compte.html", "motamii-cloud.js")
+ASSETS = ("index.html", "compte.html", "motamii-cloud.js", "supabase-config.js")
 
 if DIST.exists():
     shutil.rmtree(DIST)
@@ -31,4 +31,4 @@ if actual != expected:
 if (DIST / "SUPABASE_SETUP.sql").exists():
     raise SystemExit("Le script SQL ne doit jamais être publié dans dist.")
 
-print("Site statique prêt dans dist/ : index.html, compte.html, motamii-cloud.js")
+print("Site statique prêt dans dist/ avec la configuration Supabase commune.")
