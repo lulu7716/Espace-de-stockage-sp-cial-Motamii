@@ -56,7 +56,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
     </form>
   </div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:18px 0"><input id="cloudSearch" class="filter" type="search" placeholder="Rechercher un fichier, dossier…"><select id="cloudCategoryFilter" class="filter"><option value="">Toutes les catégories</option><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><select id="cloudSort" class="filter"><option value="newest">Plus récents</option><option value="oldest">Plus anciens</option><option value="az">Nom A à Z</option><option value="za">Nom Z à A</option><option value="largest">Plus volumineux</option></select></div><p id="cloudFilterCount" class="meta">Tous les éléments</p><div class="cloud-columns"><section class="cloud-space" id="cloudIdeasSpace"><div class="eyebrow">01 · Inspiration</div><h3>💡 Espace Idées</h3><p class="meta">Images, notes, concepts et inspirations de jeux.</p><div id="cloudIdeas" class="cloud-list"></div></section><section class="cloud-space" id="cloudGamesSpace"><div class="eyebrow">02 · Bibliothèque</div><h3>🎮 Fichiers de jeux</h3><p class="meta">Projets, archives ZIP, ressources et fichiers de jeux.</p><div id="cloudGames" class="cloud-list"></div></section></div>
-  <section class="cloud-space" id="cloudBackupSpace" style="margin-top:18px"><div class="eyebrow">Sauvegarde & récupération</div><h3>🛡️ Protéger mes données</h3><p class="meta">Exporte tes notes et l’inventaire de tes fichiers dans un fichier JSON. Pour conserver le contenu réel des fichiers, utilise aussi le bouton « Télécharger » sur chaque fichier et garde les copies sur un autre appareil ou support.</p><button class="secondary" id="cloudBackupExport" type="button">Exporter mes notes et mon inventaire</button> <button class="secondary" id="cloudBackupZip" type="button">Créer une sauvegarde complète ZIP</button><p class="meta" style="margin-top:10px">La sauvegarde automatique du fournisseur dépend de ton offre Supabase. Motamii ne remplace pas une copie indépendante. Fais régulièrement une sauvegarde et vérifie que les fichiers téléchargés s’ouvrent.</p><div id="cloudBackupStatus" class="meta" role="status" aria-live="polite"></div></section><section class="cloud-space" id="cloudSharingSpace" style="margin-top:18px"><div class="eyebrow">03 · Accès contrôlés</div><h3>🔐 Partages privés</h3><p class="meta">Chaque compte possède un code personnel. Partage uniquement les éléments que tu choisis ; tu peux retirer un accès à tout moment.</p><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0"><strong>Mon code Motamii :</strong><code id="myShareCode" style="overflow-wrap:anywhere">Chargement…</code><button class="secondary" id="copyShareCode" type="button">Copier mon code</button></div><h4>Éléments partagés avec moi</h4><div id="cloudSharedItems" class="cloud-list"><p class="meta">Connecte-toi pour voir les partages reçus.</p></div><h4 style="margin-top:18px">Mes partages envoyés</h4><div id="cloudOutgoingShares" class="cloud-list"><p class="meta">Aucun partage chargé.</p></div></section><p style="font-size:12px;color:var(--muted);margin-top:14px">Important : le cloud nécessite un projet Supabase configuré et les règles de sécurité installées. Les éléments locaux ne sont pas copiés automatiquement. Chaque compte ne voit que ses propres éléments.</p>
+  <section class="cloud-space" id="cloudBackupSpace" style="margin-top:18px"><div class="eyebrow">Sauvegarde & récupération</div><h3>🛡️ Protéger mes données</h3><p class="meta">Exporte tes notes et l’inventaire de tes fichiers dans un fichier JSON. Pour conserver le contenu réel des fichiers, utilise aussi le bouton « Télécharger » sur chaque fichier et garde les copies sur un autre appareil ou support.</p><button class="secondary" id="cloudBackupExport" type="button">Exporter mes notes et mon inventaire</button> <button class="secondary" id="cloudBackupZip" type="button">Créer une sauvegarde complète ZIP</button><p class="meta" style="margin-top:10px">La sauvegarde automatique du fournisseur dépend de ton offre Supabase. Motamii ne remplace pas une copie indépendante. Fais régulièrement une sauvegarde et vérifie que les fichiers téléchargés s’ouvrent.</p><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px"><label for="cloudBackupRestoreFile">Restaurer depuis un ZIP :</label><input id="cloudBackupRestoreFile" type="file" accept=".zip,application/zip"></div><button class="secondary" id="cloudBackupRestore" type="button" style="margin-top:10px">Vérifier et restaurer cette sauvegarde</button><div id="cloudBackupStatus" class="meta" role="status" aria-live="polite"></div></section><section class="cloud-space" id="cloudSharingSpace" style="margin-top:18px"><div class="eyebrow">03 · Accès contrôlés</div><h3>🔐 Partages privés</h3><p class="meta">Chaque compte possède un code personnel. Partage uniquement les éléments que tu choisis ; tu peux retirer un accès à tout moment.</p><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0"><strong>Mon code Motamii :</strong><code id="myShareCode" style="overflow-wrap:anywhere">Chargement…</code><button class="secondary" id="copyShareCode" type="button">Copier mon code</button></div><h4>Éléments partagés avec moi</h4><div id="cloudSharedItems" class="cloud-list"><p class="meta">Connecte-toi pour voir les partages reçus.</p></div><h4 style="margin-top:18px">Mes partages envoyés</h4><div id="cloudOutgoingShares" class="cloud-list"><p class="meta">Aucun partage chargé.</p></div></section><p style="font-size:12px;color:var(--muted);margin-top:14px">Important : le cloud nécessite un projet Supabase configuré et les règles de sécurité installées. Les éléments locaux ne sont pas copiés automatiquement. Chaque compte ne voit que ses propres éléments.</p>
 </section>
 
 <dialog id="addDialog"><form class="modal" id="addForm"><h2 id="dialogTitle">Ajouter à Motamii</h2><p>Choisis un fichier à garder ici ou écris une idée.</p><label class="field" for="kind">Type d'élément</label><select class="filter" id="kind" style="width:100%"><option value="file">Fichier</option><option value="note">Note / idée</option></select><label class="field" for="folderName">Dossier</label><input id="folderName" maxlength="40" placeholder="Général"><div id="fileFields"><label class="field" for="fileInput">Choisir un fichier</label><input id="fileInput" type="file" multiple><div class="dropzone" id="dropZone" tabindex="0" role="button" aria-label="Zone pour déposer des fichiers"><strong>Dépose tes fichiers ici</strong><span>ou utilise le bouton de sélection ci-dessus</span></div><div id="selectedFiles" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:7px">Sélectionne plusieurs fichiers : photos, PDF, vidéos, documents et archives.</div></div><div id="fileEditFields" hidden><label class="field" for="fileNameEdit">Nom du fichier</label><input id="fileNameEdit" maxlength="180"><div class="meta" style="margin-top:7px">Le fichier original reste conservé. Tu modifies seulement son nom d’affichage et son dossier.</div></div><div id="noteFields" hidden><label class="field" for="noteTitle">Titre</label><input id="noteTitle" maxlength="80" placeholder="Ex. Idée de projet"><label class="field" for="noteText">Ton texte</label><textarea id="noteText" maxlength="5000" placeholder="Écris ton idée ici…"></textarea></div><div class="modalactions"><button type="button" class="secondary" id="cancelBtn">Annuler</button><button class="primary small" type="submit">Enregistrer</button></div></form></dialog>
@@ -277,7 +277,10 @@ $("cloudBackupZip").addEventListener("click",async()=>{
       $("cloudBackupStatus").textContent="Téléchargement de "+(++done)+"/"+files.length+" : "+item.name;
       try{
         const blob=await downloadCloudFile(item);
-        const originalName=safePart(item.name);\n        const dot=originalName.lastIndexOf(".");\n        const archiveName=dot>0?originalName.slice(0,dot)+"-"+item.id+originalName.slice(dot):originalName+"-"+item.id;\n        const path="Fichiers/"+safePart(item.area)+"/"+safePart(item.folder)+"/"+archiveName;
+        const originalName=safePart(item.name);
+        const dot=originalName.lastIndexOf(".");
+        const archiveName=dot>0?originalName.slice(0,dot)+"-"+item.id+originalName.slice(dot):originalName+"-"+item.id;
+        const path="Fichiers/"+safePart(item.area)+"/"+safePart(item.folder)+"/"+archiveName;
         zip.file(path,blob);
       }catch(error){
         manifest.download_failures.push({id:item.id,name:item.name,error:error.message});
@@ -296,6 +299,61 @@ $("cloudBackupZip").addEventListener("click",async()=>{
   }catch(error){
     $("cloudBackupStatus").textContent="Création de la sauvegarde impossible : "+error.message;
   }finally{button.disabled=false;}
+});
+$("cloudBackupRestore").addEventListener("click",async()=>{
+  const button=$("cloudBackupRestore");
+  const selected=$("cloudBackupRestoreFile").files?.[0];
+  const status=$("cloudBackupStatus");
+  if(!currentUserId){status.textContent="Connecte-toi au cloud avant de restaurer.";return;}
+  if(!selected){status.textContent="Choisis d'abord un fichier ZIP Motamii.";return;}
+  if(selected.size>1024*1024*1024){status.textContent="Cette archive dépasse 1 Go. Utilise une archive plus petite pour éviter de saturer ton appareil.";return;}
+  if(!confirm("La restauration va ajouter les éléments de cette sauvegarde à ton compte. Elle ne supprimera aucun élément existant. Continuer ?"))return;
+  button.disabled=true;
+  let addedNotes=0,addedFiles=0,failures=[];
+  try{
+    const JSZipModule=await import("https://esm.sh/jszip@3.10.1");
+    const JSZip=JSZipModule.default;
+    const zip=await JSZip.loadAsync(selected);
+    const manifestEntry=zip.file("motamii-manifest.json");
+    if(!manifestEntry)throw new Error("Manifeste Motamii introuvable : cette archive ne semble pas être une sauvegarde complète.");
+    const manifest=JSON.parse(await manifestEntry.async("string"));
+    if(manifest.format!=="motamii-full-backup-v1")throw new Error("Format de sauvegarde non reconnu.");
+    if(manifest.account_id!==currentUserId)throw new Error("Cette sauvegarde appartient à un autre compte Motamii. Connecte-toi au compte d'origine.");
+    const notes=Array.isArray(manifest.notes)?manifest.notes:[];
+    const files=Array.isArray(manifest.files)?manifest.files:[];
+    if(notes.length+files.length>5000)throw new Error("Cette archive contient trop d'éléments pour une restauration en une seule fois.");
+    status.textContent="Vérification de la sauvegarde : "+notes.length+" note(s), "+files.length+" fichier(s)…";
+    for(const note of notes){
+      try{
+        const path="Notes/"+String(note.area||"ideas")+"/"+String(note.folder||"Général")+"/"+String(note.name||"Note")+"-"+note.id+".txt";
+        const entry=zip.file(path);
+        if(!entry)throw new Error("Contenu de note absent du ZIP.");
+        const content=await entry.async("string");
+        await addCloudNote({name:String(note.name||"Note")+" (restauré)",folder:note.folder,area:note.area,category:note.category,text:content});
+        addedNotes++;
+      }catch(error){failures.push("Note "+(note.name||"sans nom")+" : "+error.message);}
+    }
+    const safePart=value=>String(value||"Sans_dossier").replace(/[\\/:*?"<>|]/g,"_").slice(0,80)||"Sans_dossier";
+    for(const item of files){
+      try{
+        const originalName=safePart(item.name);
+        const dot=originalName.lastIndexOf(".");
+        const archiveName=dot>0?originalName.slice(0,dot)+"-"+item.id+originalName.slice(dot):originalName+"-"+item.id;
+        const path="Fichiers/"+safePart(item.area)+"/"+safePart(item.folder)+"/"+archiveName;
+        const entry=zip.file(path);
+        if(!entry)throw new Error("Contenu du fichier absent du ZIP.");
+        const blob=await entry.async("blob");
+        if(Number(item.size_bytes)!==blob.size)throw new Error("La taille du fichier ne correspond pas à l'inventaire.");
+        const file=new File([blob],item.name||"fichier-restauré",{type:item.mime_type||"application/octet-stream"});
+        await addCloudFile({file,name:String(item.name||file.name)+" (restauré)",folder:item.folder,area:item.area,category:item.category});
+        addedFiles++;
+      }catch(error){failures.push("Fichier "+(item.name||"sans nom")+" : "+error.message);}
+      status.textContent="Restauration : "+addedFiles+"/"+files.length+" fichier(s), "+addedNotes+"/"+notes.length+" note(s).";
+    }
+    await refresh();
+    status.textContent="Restauration terminée : "+addedNotes+" note(s) et "+addedFiles+" fichier(s) ajoutés. "+failures.length+" échec(s). "+(failures.length?failures.slice(0,5).join(" | "):"Vérifie quelques fichiers téléchargés avant de supprimer l'archive.");
+  }catch(error){status.textContent="Restauration impossible : "+error.message;}
+  finally{button.disabled=false;}
 });
 $("cloudBackupExport").addEventListener("click",()=>{
   try{
