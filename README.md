@@ -66,3 +66,15 @@ Le fichier `motamii-cloud.js` ajoute les opérations Supabase privées :
 Le module applique les requêtes à l'utilisateur connecté et s'appuie sur les politiques RLS et Storage définies dans `SUPABASE_SETUP.sql`.
 
 **À ne pas confondre avec une synchronisation déjà active :** cette couche est créée, mais l'interface principale utilise encore IndexedDB et n'appelle pas encore ces fonctions. La prochaine étape sera de relier les boutons et l'affichage à ce service, puis de tester les opérations avec deux comptes de test autorisés. N'utilise pas de vrais fichiers privés avant ces tests.
+
+
+## Interface cloud reliée
+
+L'interface principale contient maintenant un panneau **Mon espace cloud** relié à `motamii-cloud.js`. Après configuration de Supabase et connexion, elle permet :
+- d'envoyer un fichier ou une photo dans le bucket privé ;
+- d'ajouter et consulter des notes cloud ;
+- de recharger la liste des éléments du compte ;
+- de télécharger les fichiers cloud ;
+- de modifier le nom et le dossier, ou de supprimer un élément.
+
+Le stockage local existant reste séparé et n'est pas effacé ni transféré automatiquement. Le panneau cloud ne fonctionnera qu'une fois le projet Supabase créé, le script SQL exécuté et la configuration publique renseignée sur la page **Mon compte**. Cette liaison est une première intégration à tester : ne l'utilise pas encore pour des documents importants ou confidentiels.
