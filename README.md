@@ -141,3 +141,7 @@ La suppression cloud vérifie aussi que l'élément appartient au compte connect
 ### Reprise après un envoi échoué
 
 Lors d'un envoi multiple, Motamii conserve maintenant dans le sélecteur les fichiers qui ont échoué, lorsque le navigateur autorise cette opération. Les fichiers déjà envoyés ne sont pas ajoutés à nouveau à cette sélection. L'utilisateur peut ainsi relancer l'envoi des seuls fichiers en échec sans devoir les rechercher. Si le navigateur ne permet pas de conserver la sélection, Motamii l'indique et il faut sélectionner à nouveau les fichiers concernés.
+
+### Sauvegarde complète ZIP
+
+Le bouton **Créer une sauvegarde complète ZIP** prépare une archive qui contient les notes au format texte, les fichiers cloud personnels téléchargés et un manifeste JSON. Les fichiers sont récupérés un par un ; les erreurs de téléchargement sont consignées dans `download_failures` du manifeste afin qu'une archive partielle ne soit pas confondue avec une sauvegarde complète. Les fichiers partagés reçus ne sont pas inclus. La création d'une archive peut demander beaucoup de mémoire au navigateur, surtout avec de gros jeux ; Motamii affiche une confirmation au-delà d'environ 500 Mo, mais la limite réelle dépend de l'appareil. Après chaque export, ouvre le ZIP, vérifie les fichiers et conserve une copie sur un autre support. Cette fonction n'est pas une sauvegarde automatique ni une garantie contre toute perte de données.
