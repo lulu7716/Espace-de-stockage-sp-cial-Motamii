@@ -96,3 +96,8 @@ Les limites de taille et de stockage restent celles du projet Supabase et du nav
 La zone cloud accepte plusieurs fichiers dans une même sélection, affiche le nombre et le poids total, puis indique la progression fichier par fichier. Les cartes cloud affichent le type, le poids et la date ; les images, PDF, sons et vidéos pris en charge peuvent être prévisualisés sans rendre le bucket public.
 
 Pour les fichiers jusqu'à 6 MiB, Motamii utilise l'envoi standard. Au-delà, il utilise les envois reprenables TUS en morceaux de 6 MiB, avec tentatives automatiques en cas de coupure. La taille maximale réelle dépend toujours des réglages et de l'offre Supabase : le forfait Free limite actuellement la taille d'un fichier à 50 MB, et le stockage total est lui aussi soumis à quota. Consulte les [limites de taille officielles](https://supabase.com/docs/guides/storage/uploads/file-limits) et la [documentation des envois reprenables](https://supabase.com/docs/guides/storage/uploads/resumable-uploads). Les gros fichiers ne sont pas illimités et il faut vérifier les quotas avant de stocker des jeux volumineux.
+
+
+## Catégories, recherche et classement cloud
+
+Les fichiers et notes du cloud peuvent être classés par catégorie : jeu complet, projet Scratch, images, sons, vidéos, textures, documents, archives ZIP ou autres. La bibliothèque propose une recherche dans les noms, dossiers et notes, un filtre par catégorie et un tri par date, nom ou taille. La colonne `category` doit être ajoutée à une base déjà créée en exécutant la migration à la fin de `SUPABASE_SETUP.sql`.
