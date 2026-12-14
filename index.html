@@ -319,7 +319,9 @@ $("cloudBackupZip").addEventListener("click",async()=>{
     const link=document.createElement("a");
     link.href=url;link.download="motamii-sauvegarde-complete-"+new Date().toISOString().slice(0,10)+".zip";
     link.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
-    $("cloudBackupStatus").textContent="Sauvegarde ZIP créée : "+files.length+" fichier(s) prévu(s), "+manifest.download_failures.length+" échec(s), "+notes.length+" note(s). Ouvre le ZIP et vérifie son contenu ; consulte motamii-manifest.json pour les éventuels échecs.";
+    $("cloudBackupStatus").textContent=manifest.download_failures.length
+      ? "ZIP créé, mais sauvegarde PARTIELLE : "+manifest.download_failures.length+" fichier(s) n'ont pas été inclus. Consulte motamii-manifest.json et relance une sauvegarde après avoir corrigé les erreurs."
+      : "Sauvegarde ZIP créée : "+files.length+" fichier(s) et "+notes.length+" note(s). Ouvre le ZIP et vérifie quelques fichiers avant de supprimer une autre copie.";
   }catch(error){
     $("cloudBackupStatus").textContent="Création de la sauvegarde impossible : "+error.message;
   }finally{button.disabled=false;}
@@ -353,11 +355,23 @@ $("cloudBackupRestore").addEventListener("click",async()=>{
       expandedBytes+=expanded;
       if(expandedBytes>zipExpandedLimit)throw new Error("Le contenu décompressé de cette archive dépasse 100 Mo. Restauration bloquée pour protéger la mémoire de ton appareil.");
     }
-    const notes=Array.isArray(manifest.notes)?manifest.notes:[];
-    const files=Array.isArray(manifest.files)?manifest.files:[];
+    if(!Array.isArray(manifest.notes)||!Array.isArray(manifest.files))throw new Error("L'inventaire de cette sauvegarde est incomplet ou invalide.");
+    const notes=manifest.notes;
+    const files=manifest.files;
     if(notes.length+files.length>5000)throw new Error("Cette archive contient trop d'éléments pour une restauration en une seule fois.");
-    const declaredBytes=files.reduce((sum,item)=>sum+Math.max(0,Number(item?.size_bytes)||0),0);
-    if(declaredBytes>100*1024*1024)throw new Error("Le contenu annoncé dépasse 100 Mo. Cette restauration est bloquée pour éviter de saturer la mémoire de l’appareil.");
+    const validId=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+    const ids=new Set();
+    for(const note of notes){
+      if(!note||!validId(note.id)||ids.has(note.id)||typeof note.name!=="string"||note.name.length>180||typeof note.folder!=="string"||note.folder.length>40||!["ideas","games"].includes(note.area))throw new Error("Une note de l'inventaire contient des informations invalides. Rien n'a encore été restauré.");
+      ids.add(note.id);
+    }
+    let declaredBytes=0;
+    for(const item of files){
+      if(!item||!validId(item.id)||ids.has(item.id)||typeof item.name!=="string"||item.name.length>180||typeof item.folder!=="string"||item.folder.length>40||!["ideas","games"].includes(item.area)||!Number.isSafeInteger(Number(item.size_bytes))||Number(item.size_bytes)<0)throw new Error("Un fichier de l'inventaire contient des informations invalides. Rien n'a encore été restauré.");
+      ids.add(item.id);
+      declaredBytes+=Number(item.size_bytes);
+      if(!Number.isSafeInteger(declaredBytes)||declaredBytes>100*1024*1024)throw new Error("Le contenu annoncé dépasse 100 Mo. Cette restauration est bloquée pour éviter de saturer la mémoire de l’appareil.");
+    }
     const safePart=value=>String(value||"Sans_dossier").replace(/[\\/:*?"<>|]/g,"_").slice(0,80)||"Sans_dossier";
     status.textContent="Vérification de la sauvegarde : "+notes.length+" note(s), "+files.length+" fichier(s)…";
     for(const note of notes){
@@ -367,6 +381,7 @@ $("cloudBackupRestore").addEventListener("click",async()=>{
         const entry=zip.file(path);
         if(!entry)throw new Error("Contenu de note absent du ZIP.");
         const content=await entry.async("string");
+        if(content.length>5000)throw new Error("Le texte de cette note dépasse la limite de 5 000 caractères.");
         await addCloudNote({name:String(note.name||"Note")+" (restauré)",folder:note.folder,area:note.area,category:note.category,text:content});
         addedNotes++;
       }catch(error){failures.push("Note "+(note.name||"sans nom")+" : "+error.message);}
