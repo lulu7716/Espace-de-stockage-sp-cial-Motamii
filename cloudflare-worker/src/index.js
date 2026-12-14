@@ -156,8 +156,13 @@ export default {
         if (range) headers.set("content-range", "bytes " + range.offset + "-" + (range.offset + range.length - 1) + "/" + totalSize);
         headers.set("cache-control", "private, no-store");
         const filename = cleanFilename(payload.filename);
-        const disposition = payload.inline ? "inline" : "attachment";
-        headers.set("content-disposition", disposition + '; filename="' + filename + '"; filename*=UTF-8\'\'' + encodeURIComponent(filename));
+        const safeInlineTypes = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]);
+        const storedType = (headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+        const allowInline = payload.inline === true && safeInlineTypes.has(storedType);
+        headers.set("content-type", allowInline ? storedType : "application/octet-stream");
+        headers.set("x-content-type-options", "nosniff");
+        const disposition = allowInline ? "inline" : "attachment";
+        headers.set("content-disposition", disposition + '; filename="' + filename + '" ; filename*=UTF-8\'\'' + encodeURIComponent(filename));
         headers.set("access-control-allow-origin", origin);
         headers.set("vary", "Origin");
         return new Response(object.body, { status, headers });
@@ -191,13 +196,14 @@ export default {
       }
       if (url.pathname === "/objects" && request.method === "GET") {
         const item = await readItem(url.searchParams.get("item"), auth, env);
-        if (!item || item.kind !== "file" || item.storage_provider !== "r2" || item.deleted_at) {
+        if (!item || item.kind !== "file" || item.storage_provider !== "r2" || item.deleted_at || !validKey(item.storage_path, item.user_id)) {
           throw new HttpError("Fichier indisponible ou accès refusé.", 404);
         }
         const object = await env.MOTAMII_BUCKET.get(item.storage_path);
         if (!object) throw new HttpError("Fichier absent du stockage.", 404);
         const headers = new Headers();
-        object.writeHttpMetadata(headers);
+        headers.set("content-type", "application/octet-stream");
+        headers.set("x-content-type-options", "nosniff");
         headers.set("etag", object.httpEtag);
         headers.set("cache-control", "private, no-store");
         headers.set("content-disposition", "attachment");
@@ -207,6 +213,15 @@ export default {
       if (url.pathname === "/objects/orphan" && request.method === "DELETE") {
         const key = request.headers.get("x-motamii-key") || "";
         assertUploadKey(key, auth);
+        const checkUrl = new URL(env.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/motamii_items");
+        checkUrl.searchParams.set("select", "id");
+        checkUrl.searchParams.set("user_id", "eq." + auth.id);
+        checkUrl.searchParams.set("storage_path", "eq." + key);
+        checkUrl.searchParams.set("limit", "1");
+        const check = await fetch(checkUrl, { headers: { apikey: env.SUPABASE_ANON_KEY, authorization: auth.token } });
+        if (!check.ok) throw new HttpError("Vérification du fichier temporaire impossible.", 502);
+        const linkedRows = await check.json();
+        if (Array.isArray(linkedRows) && linkedRows.length) throw new HttpError("Suppression refusée : ce fichier est déjà associé à un élément Motamii.", 409);
         await env.MOTAMII_BUCKET.delete(key);
         return reply({ ok: true }, 200, origin);
       }
