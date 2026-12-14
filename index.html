@@ -273,7 +273,7 @@ $("cloudFileForm").addEventListener("submit",async e=>{
   e.preventDefault();const files=Array.from($("cloudFile").files||[]);if(!files.length)return;
   const button=e.submitter;button.disabled=true;
   const area=$("cloudFileArea").value,folder=$("cloudFileFolder").value.trim()||"Général";
-  let completed=0,failed=[];
+  let completed=0,failed=[],failedFiles=[];
   try {
     for(const file of files) {
       $("cloudUploadProgress").textContent="Envoi de "+file.name+"…";
@@ -283,15 +283,32 @@ $("cloudFileForm").addEventListener("submit",async e=>{
           $("cloudUploadProgress").textContent="Envoi de "+file.name+" : "+percent+" %";
         }});
         completed++;
-      } catch(error) { failed.push(file.name+" : "+error.message); }
+      } catch(error) {
+        failed.push(file.name+" : "+error.message);
+        failedFiles.push(file);
+      }
     }
-    $("cloudFile").value="";
+
+    // Conserve dans le sélecteur les fichiers qui ont échoué : l'utilisateur peut les renvoyer sans les rechercher.
+    if(failedFiles.length) {
+      try {
+        const retrySelection=new DataTransfer();
+        failedFiles.forEach(file=>retrySelection.items.add(file));
+        $("cloudFile").files=retrySelection.files;
+      } catch {
+        $("cloudFile").value="";
+        $("cloudUploadProgress").textContent="Les fichiers en échec doivent être sélectionnés à nouveau.";
+      }
+    } else {
+      $("cloudFile").value="";
+      $("cloudFileFolder").value="Général";
+    }
     updateCloudFileSummary();
-    if(!failed.length){$("cloudFileFolder").value="Général";say(completed+" fichier(s) envoyé(s) dans le cloud.");}
-    else say(completed+" fichier(s) envoyé(s), "+failed.length+" échec(s) : "+failed.join(" | "));
-    $("cloudUploadProgress").textContent="";
+    if(!failed.length) say(completed+" fichier(s) envoyé(s) dans le cloud.");
+    else say(completed+" fichier(s) envoyé(s), "+failed.length+" échec(s). Les fichiers en échec restent sélectionnés pour un nouvel essai : "+failed.join(" | "));
+    if(!failed.length) $("cloudUploadProgress").textContent="";
     await refresh();
-  } finally {button.disabled=false;}
+  }  } finally {button.disabled=false;}
 });
 $("cloudNoteForm").addEventListener("submit",async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;say("Enregistrement de la note…");
