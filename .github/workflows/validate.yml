@@ -26,5 +26,5 @@ jobs:
           done
           echo "Vérification du Worker Cloudflare"
           node --check cloudflare-worker/src/index.js
-      - name: Vérifier les scripts intégrés à index.html
+      - name: Vérifier les scripts intégrés aux pages HTML
         run: python3 scripts/check-inline-js.py
