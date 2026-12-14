@@ -1,68 +1,88 @@
-// Motamii — Cloudflare Worker pour le stockage privé R2.
-// Secrets à configurer dans Cloudflare (jamais dans GitHub) : SUPABASE_ANON_KEY.
-// Variables : SUPABASE_URL, ALLOWED_ORIGIN. Binding R2 : MOTAMII_BUCKET.
-const json = (body, status = 200, origin = "*") => new Response(JSON.stringify(body), {
-  status, headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": origin,
-    "access-control-allow-methods": "GET,POST,DELETE,OPTIONS", "access-control-allow-headers": "authorization,content-type,x-motamii-key,x-motamii-item",
-    "vary": "Origin", "cache-control": "no-store" }
-});
+// Motamii — passerelle privée Cloudflare R2.
+// Variables Worker : SUPABASE_URL, SUPABASE_ANON_KEY, ALLOWED_ORIGIN.
+// Binding R2 : MOTAMII_BUCKET. Aucun secret R2 n'est exposé au navigateur.
+const PART_SIZE = 8 * 1024 * 1024;
+const MAX_PARTS = 10000;
+class HttpError extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
+function reply(body, status, origin) {
+  return new Response(JSON.stringify(body), { status, headers: {
+    "content-type": "application/json; charset=utf-8", "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
+    "access-control-allow-headers": "authorization,content-type,x-motamii-key,x-motamii-item",
+    "access-control-expose-headers": "etag,content-length", "vary": "Origin", "cache-control": "no-store"
+  }});
+}
 function corsOrigin(request, env) {
   const origin = request.headers.get("Origin") || "";
-  if (env.ALLOWED_ORIGIN && origin !== env.ALLOWED_ORIGIN) return null;
-  return origin || env.ALLOWED_ORIGIN || "*";
+  if (!env.ALLOWED_ORIGIN || !origin || origin !== env.ALLOWED_ORIGIN) return null;
+  return origin;
 }
 async function authenticate(request, env) {
   const token = request.headers.get("Authorization") || "";
-  if (!token.startsWith("Bearer ")) throw new Error("Connexion Motamii requise.");
+  if (!token.startsWith("Bearer ")) throw new HttpError("Connexion Motamii requise.", 401);
   const response = await fetch(env.SUPABASE_URL.replace(/\/$/, "") + "/auth/v1/user", {
     headers: { apikey: env.SUPABASE_ANON_KEY, authorization: token }
   });
-  if (!response.ok) throw new Error("Session invalide ou expirée.");
+  if (!response.ok) throw new HttpError("Session invalide ou expirée.", 401);
   const user = await response.json();
-  if (!user?.id) throw new Error("Compte Motamii introuvable.");
+  if (!user?.id) throw new HttpError("Compte Motamii introuvable.", 401);
   return { id: user.id, token };
 }
 function validKey(key, userId) {
-  if (typeof key !== "string" || key.length > 700 || key.startsWith("/") || key.includes("\\") ||
-      key.split("/").some(part => !part || part === "." || part === "..")) return false;
-  return key.startsWith(userId + "/") && /^([a-f0-9-]{36})\/(ideas|games)\/[a-z]+\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/i.test(key);
+  return typeof key === "string" && key.length <= 700 && !key.startsWith("/") && !key.includes("\\") &&
+    !key.split("/").some(part => !part || part === "." || part === "..") &&
+    key.startsWith(userId + "/") &&
+    /^([a-f0-9-]{36})\/(ideas|games)\/[a-z]+\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/i.test(key);
 }
-async function sharedItem(itemId, auth, env) {
+async function readItem(itemId, auth, env) {
   if (!/^[0-9a-f-]{36}$/i.test(itemId || "")) return null;
   const url = new URL(env.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/motamii_items");
   url.searchParams.set("id", "eq." + itemId);
-  url.searchParams.set("select", "id,user_id,kind,storage_path,deleted_at");
+  url.searchParams.set("select", "id,user_id,kind,storage_path,storage_provider,deleted_at");
   const response = await fetch(url, { headers: { apikey: env.SUPABASE_ANON_KEY, authorization: auth.token } });
-  if (!response.ok) throw new Error("Vérification des droits impossible.");
-  const rows = await response.json();
-  const item = rows?.[0];
-  return item && item.kind === "file" && !item.deleted_at && item.storage_path ? item : null;
+  if (!response.ok) throw new HttpError("Vérification des droits impossible.", 502);
+  return (await response.json())?.[0] || null;
+}
+function assertUploadKey(key, auth) {
+  if (!validKey(key, auth.id)) throw new HttpError("Chemin de fichier refusé.", 403);
+}
+function assertMultipart(uploadId, partNumber) {
+  if (typeof uploadId !== "string" || uploadId.length < 8 || uploadId.length > 200 ||
+      !Number.isInteger(partNumber) || partNumber < 1 || partNumber > MAX_PARTS) {
+    throw new HttpError("Paramètres d'envoi fractionné invalides.");
+  }
 }
 export default {
   async fetch(request, env) {
     const origin = corsOrigin(request, env);
-    if (!origin) return json({ error: "Origine refusée." }, 403, "null");
-    if (request.method === "OPTIONS") return new Response(null, { headers: {
-      "access-control-allow-origin": origin, "access-control-allow-methods": "GET,POST,DELETE,OPTIONS",
+    if (!origin) return new Response("Origine refusée ou ALLOWED_ORIGIN non configurée.", { status: 403 });
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
+      "access-control-allow-origin": origin, "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
       "access-control-allow-headers": "authorization,content-type,x-motamii-key,x-motamii-item",
-      "access-control-max-age": "86400", vary: "Origin" } });
+      "access-control-max-age": "86400", vary: "Origin"
+    }});
     try {
-      if (!env.MOTAMII_BUCKET || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) throw new Error("Configuration Worker incomplète.");
+      if (!env.MOTAMII_BUCKET || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.ALLOWED_ORIGIN) {
+        throw new HttpError("Configuration Worker incomplète.", 503);
+      }
       const auth = await authenticate(request, env);
       const url = new URL(request.url);
-      if (request.method === "POST" && url.pathname === "/objects") {
+      if (url.pathname === "/objects" && request.method === "POST") {
         const key = request.headers.get("x-motamii-key") || "";
-        if (!validKey(key, auth.id)) return json({ error: "Chemin de fichier refusé." }, 403, origin);
-        if (!request.body) return json({ error: "Fichier vide ou absent." }, 400, origin);
-        await env.MOTAMII_BUCKET.put(key, request.body, { httpMetadata: { contentType: request.headers.get("content-type") || "application/octet-stream" } });
-        return json({ ok: true, key }, 201, origin);
+        assertUploadKey(key, auth);
+        if (!request.body) throw new HttpError("Fichier absent.");
+        const object = await env.MOTAMII_BUCKET.put(key, request.body, {
+          httpMetadata: { contentType: request.headers.get("content-type") || "application/octet-stream" }
+        });
+        return reply({ ok: true, key, etag: object.httpEtag }, 201, origin);
       }
-      if (request.method === "GET" && url.pathname === "/objects") {
-        const itemId = url.searchParams.get("item");
-        const item = await sharedItem(itemId, auth, env);
-        if (!item) return json({ error: "Fichier indisponible ou accès refusé." }, 404, origin);
+      if (url.pathname === "/objects" && request.method === "GET") {
+        const item = await readItem(url.searchParams.get("item"), auth, env);
+        if (!item || item.kind !== "file" || item.storage_provider !== "r2" || item.deleted_at) {
+          throw new HttpError("Fichier indisponible ou accès refusé.", 404);
+        }
         const object = await env.MOTAMII_BUCKET.get(item.storage_path);
-        if (!object) return json({ error: "Fichier absent du stockage." }, 404, origin);
+        if (!object) throw new HttpError("Fichier absent du stockage.", 404);
         const headers = new Headers();
         object.writeHttpMetadata(headers);
         headers.set("etag", object.httpEtag);
@@ -71,15 +91,60 @@ export default {
         headers.set("access-control-allow-origin", origin);
         return new Response(object.body, { headers });
       }
-      if (request.method === "DELETE" && url.pathname === "/objects") {
-        const key = request.headers.get("x-motamii-key") || "";
-        if (!validKey(key, auth.id)) return json({ error: "Suppression refusée." }, 403, origin);
-        await env.MOTAMII_BUCKET.delete(key);
-        return json({ ok: true }, 200, origin);
+      if (url.pathname === "/objects" && request.method === "DELETE") {
+        const item = await readItem(request.headers.get("x-motamii-item"), auth, env);
+        if (!item || item.user_id !== auth.id || item.kind !== "file" || item.storage_provider !== "r2" || !item.deleted_at) {
+          throw new HttpError("Suppression définitive refusée : élément absent de ta corbeille.", 403);
+        }
+        if (!validKey(item.storage_path, auth.id)) throw new HttpError("Chemin de stockage invalide.", 409);
+        await env.MOTAMII_BUCKET.delete(item.storage_path);
+        return reply({ ok: true }, 200, origin);
       }
-      return json({ error: "Route inconnue." }, 404, origin);
+      if (url.pathname === "/multipart") {
+        const action = url.searchParams.get("action");
+        const key = request.headers.get("x-motamii-key") || "";
+        assertUploadKey(key, auth);
+        const uploadId = url.searchParams.get("uploadId");
+        const partNumber = Number(url.searchParams.get("partNumber"));
+        if (request.method === "POST" && action === "create") {
+          const upload = await env.MOTAMII_BUCKET.createMultipartUpload(key, {
+            httpMetadata: { contentType: request.headers.get("content-type") || "application/octet-stream" }
+          });
+          return reply({ uploadId: upload.uploadId, partSize: PART_SIZE }, 201, origin);
+        }
+        assertMultipart(uploadId, partNumber);
+        const upload = env.MOTAMII_BUCKET.resumeMultipartUpload(key, uploadId);
+        if (request.method === "PUT" && action === "part") {
+          const length = Number(request.headers.get("content-length") || 0);
+          if (!request.body || !length || length > PART_SIZE || (partNumber < MAX_PARTS && length < PART_SIZE)) {
+            throw new HttpError("Taille de partie invalide. Les parties intermédiaires doivent faire 8 Mio.");
+          }
+          const bytes = await request.arrayBuffer();
+          if (bytes.byteLength !== length) throw new HttpError("Partie reçue incomplète.", 400);
+          const result = await upload.uploadPart(partNumber, bytes);
+          return reply(result, 200, origin);
+        }
+        if (request.method === "POST" && action === "complete") {
+          const body = await request.json();
+          if (!Array.isArray(body.parts) || !body.parts.length || body.parts.length > MAX_PARTS) {
+            throw new HttpError("Liste de parties invalide.");
+          }
+          const parts = body.parts.map(p => ({ partNumber: Number(p.partNumber), etag: String(p.etag || "") }));
+          if (parts.some((p, i) => !Number.isInteger(p.partNumber) || p.partNumber !== i + 1 || !p.etag || p.etag.length > 200)) {
+            throw new HttpError("Les parties doivent être complètes et dans l'ordre.");
+          }
+          const object = await upload.complete(parts);
+          return reply({ ok: true, key, etag: object.httpEtag }, 200, origin);
+        }
+        if (request.method === "DELETE" && action === "abort") {
+          await upload.abort();
+          return reply({ ok: true }, 200, origin);
+        }
+      }
+      throw new HttpError("Route inconnue.", 404);
     } catch (error) {
-      return json({ error: error?.message || "Erreur de stockage." }, 401, origin);
+      const status = Number.isInteger(error?.status) ? error.status : 500;
+      return reply({ error: error?.message || "Erreur de stockage." }, status, origin);
     }
   }
 };
