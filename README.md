@@ -45,7 +45,7 @@ Le code n'a pas encore été testé sur un vrai compte Cloudflare/Supabase. Ne c
 
 ## Sécurité
 
-Un code ou mot de passe placé uniquement dans le JavaScript du navigateur ne protège pas un espace privé. Les règles d'accès doivent être appliquées par Supabase côté serveur. Le bucket est conçu pour rester privé.
+Un code ou mot de passe placé uniquement dans le JavaScript du navigateur ne protège pas un espace privé. Les règles d'accès doivent être appliquées par Supabase côté serveur. Le bucket est conçu pour rester privé. Motamii ne possède pas d'antivirus intégré : les aperçus sont limités aux images raster courantes, les autres formats sont servis en téléchargement, et chaque fichier doit rester considéré comme potentiellement dangereux tant qu'il n'a pas été vérifié par la protection de l'appareil. Les liens R2 signés expirent après 2 minutes ; un lien déjà délivré peut rester utilisable jusqu'à cette expiration, même après révocation d'un partage.
 
 
 ## Préparation de l'authentification
