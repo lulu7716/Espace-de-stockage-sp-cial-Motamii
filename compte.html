@@ -51,7 +51,8 @@ function config(){try{return JSON.parse(localStorage.getItem(cfgKey)||"{}")}catc
 function isSafeConfig(url,key){ try { const u=new URL(url); if(u.protocol!=='https:' || !u.hostname.endsWith('.supabase.co') || u.username || u.password || u.port) return false; } catch { return false; } if(!key || key.startsWith('sb_secret_')) return false; try { const p=key.split('.')[1]; if(p){ const v=JSON.parse(atob(p.replace(/-/g,'+').replace(/_/g,'/'))); if(v.role==='service_role') return false; } } catch {} return true; }
 function connect(){
  const c=config();
- if(!c.url||!c.key){client=null;message("Supabase n'est pas encore configuré. Ouvre « Configuration » plus bas.");return false}
+ if(!c.url||!c.key){client=null;message("Supabase non configuré. Ouvre Configuration plus bas.");return false}
+ if(!isSafeConfig(c.url,c.key)){client=null;message("Configuration refusée : URL ou clé publique invalide. Ne jamais utiliser une clé secrète ou service_role.");return false}
  try{client=createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});message("Configuration chargée. Tu peux te connecter.");return true}
  catch(e){client=null;message("Configuration invalide : vérifie l'URL et la clé publique.");return false}
 }
@@ -60,7 +61,7 @@ $("loginTab").onclick=()=>setMode("login");
 $("signupTab").onclick=()=>setMode("signup");
 $("saveConfig").onclick=()=>{
  const url=$("projectUrl").value.trim(),key=$("publicKey").value.trim();
- if(!/^https:\/\/[a-zA-Z0-9.-]+$/.test(url)||!key){message("Entre une URL Supabase valide et sa clé publique.");return}
+ if(!isSafeConfig(url,key)){message("Configuration refusée : utilise une URL Supabase et une clé publique publishable/anon.");return}
  localStorage.setItem(cfgKey,JSON.stringify({url,key}));
  $("publicKey").value="";
  connect();
