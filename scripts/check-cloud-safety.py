@@ -51,20 +51,29 @@ require("!item.deleted_at" in delete_fn, "La suppression définitive doit exiger
 require("await api.from(\"motamii_items\")" in delete_fn and ".select(" in delete_fn, "La fiche doit être relue côté serveur.")
 require(storage_pos >= 0 and row_delete_pos > storage_pos, "Le binaire doit être supprimé avant la fiche.")
 
-# La page de compte ne doit accepter que des identifiants publics Supabase.
+# Un seul projet Supabase est configuré pour tous les utilisateurs.
+config = Path("supabase-config.js").read_text(encoding="utf-8")
+cloud = source
 account = Path("compte.html").read_text(encoding="utf-8")
-safe_config_start = account.find("function isSafeConfig(")
-safe_config_end = account.find("\nfunction connect(", safe_config_start)
-safe_config = account[safe_config_start:safe_config_end] if safe_config_start >= 0 and safe_config_end > safe_config_start else ""
-for fragment, label in [
-    ("u.protocol!=='https:'", "connexion HTTPS obligatoire"),
-    ("u.hostname.endsWith('.supabase.co')", "hôte Supabase obligatoire"),
-    ("u.username || u.password || u.port", "identifiants et ports interdits dans l'URL"),
-    ("key.startsWith('sb_secret_')", "clé secrète Supabase refusée"),
-    ("v.role==='service_role'", "clé service_role refusée"),
-]:
-    require(fragment in safe_config, label + " dans la configuration du compte.")
-require('$("publicKey").value=""' in account, "Le champ de clé doit être vidé après enregistrement.")
+build = Path("scripts/build-static-site.py").read_text(encoding="utf-8")
+require('from "./supabase-config.js" import' in cloud or 'from "./supabase-config.js";' in cloud,
+        "Le client cloud doit importer la configuration commune.")
+require("SUPABASE_URL" in cloud and "SUPABASE_PUBLISHABLE_KEY" in cloud,
+        "Le client cloud doit utiliser les identifiants du projet commun.")
+require("motamii-supabase-public-config" not in cloud,
+        "La configuration cloud ne doit plus dépendre du stockage local de chaque appareil.")
+require("motamii-supabase-public-config" not in account,
+        "La page de compte ne doit plus demander une configuration individuelle.")
+require('from "./supabase-config.js"' in account,
+        "La page de compte doit utiliser la configuration commune.")
+require("SUPABASE_URL" in config and "SUPABASE_PUBLISHABLE_KEY" in config,
+        "Le fichier de configuration commun doit déclarer URL et clé publique.")
+require("ALLOW_SIGN_UP" in config,
+        "Le propriétaire doit pouvoir contrôler les inscriptions.")
+require('"supabase-config.js"' in build,
+        "Le fichier de configuration commun doit être inclus dans le site publié.")
+require("sb_secret_" in config and "service_role" in config,
+        "Le fichier de configuration doit rappeler de ne jamais publier une clé secrète.")
 
 if errors:
     for error in errors:
