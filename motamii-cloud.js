@@ -204,6 +204,28 @@ export async function createCloudFolder({ name, area = "games" }) {
   return data;
 }
 
+export async function deleteCloudFolder(folder) {
+  const user = await getCloudUser();
+  const api = getCloudClient();
+  if (!folder?.id || folder.user_id !== user.id || !["ideas", "games"].includes(folder.area)) {
+    throw new Error("Suppression refusée : ce dossier n'appartient pas à ton compte.");
+  }
+  const { data: current, error: readError } = await api.from("motamii_folders")
+    .select("id,user_id,area,name")
+    .eq("id", folder.id).eq("user_id", user.id).single();
+  if (readError) throw readError;
+
+  // Les éléments, y compris ceux de la corbeille, restent dans le compte et passent dans Général.
+  const { error: moveError } = await api.from("motamii_items")
+    .update({ folder: "Général", updated_at: new Date().toISOString() })
+    .eq("user_id", user.id).eq("area", current.area).eq("folder", current.name);
+  if (moveError) throw new Error("Le contenu n'a pas pu être déplacé dans Général. Le dossier est conservé. Détail : " + moveError.message);
+
+  const { error: deleteError } = await api.from("motamii_folders")
+    .delete().eq("id", current.id).eq("user_id", user.id);
+  if (deleteError) throw new Error("Le contenu est maintenant dans Général, mais le dossier n'a pas pu être supprimé. Actualise puis réessaie. Détail : " + deleteError.message);
+}
+
 export async function listTrashItems() {
   const user = await getCloudUser();
   const { data, error } = await getCloudClient()
