@@ -101,3 +101,8 @@ Pour les fichiers jusqu'à 6 MiB, Motamii utilise l'envoi standard. Au-delà, il
 ## Catégories, recherche et classement cloud
 
 Les fichiers et notes du cloud peuvent être classés par catégorie : jeu complet, projet Scratch, images, sons, vidéos, textures, documents, archives ZIP ou autres. La bibliothèque propose une recherche dans les noms, dossiers et notes, un filtre par catégorie et un tri par date, nom ou taille. La colonne `category` doit être ajoutée à une base déjà créée en exécutant la migration à la fin de `SUPABASE_SETUP.sql`.
+
+
+## Tableau de bord cloud
+
+Le tableau de bord affiche le nombre d'éléments de l'Espace Idées, le nombre d'éléments de Fichiers de jeux, le nombre de fichiers et le volume total des fichiers cloud. Des liens rapides permettent d'ouvrir directement chacun des deux espaces. Les chiffres sont chargés depuis le compte connecté et se mettent à jour lors de l'actualisation de la bibliothèque.
