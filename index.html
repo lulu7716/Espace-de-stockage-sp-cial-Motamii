@@ -195,7 +195,7 @@ function cardFor(item, options={}) {
   if(item.kind==="file") {
     if(isPreviewable(item)) actions.append(makeButton("Aperçu",async()=>showCloudPreview(item)));
     actions.append(makeButton("Télécharger",async()=>{
-      try{say("Préparation du téléchargement de "+(item.name||"fichier")+"…");const url=await getCloudFileUrl(item,true);const a=document.createElement("a");a.href=url;a.rel="noopener";a.click();say("Téléchargement lancé : "+(item.name||"fichier"));}
+      try{say("Préparation du téléchargement de "+(item.name||"fichier")+"…");const url=await getCloudFileUrl(item,true);const a=document.createElement("a");a.href=url;a.download=item.name||"fichier";a.rel="noopener";a.click();if(url.startsWith("blob:"))setTimeout(()=>URL.revokeObjectURL(url),60000);say("Téléchargement lancé : "+(item.name||"fichier"));}
       catch(e){say("Téléchargement non validé : "+e.message);}
     }));
   }
