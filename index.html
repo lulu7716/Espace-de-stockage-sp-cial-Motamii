@@ -15,7 +15,7 @@ button,input,textarea{font:inherit}button{cursor:pointer}.shell{max-width:1180px
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.dropzone{margin-top:12px;padding:22px 14px;text-align:center;border:1px dashed #6474a5;border-radius:13px;background:#111a2e;color:var(--text);cursor:pointer;transition:.15s}.dropzone strong,.dropzone span{display:block}.dropzone span{font-size:12px;color:var(--muted);margin-top:4px}.dropzone.dragover{border-color:var(--cyan);background:#123044}.item{padding:17px;min-width:0;transition:.18s}.item:hover{transform:translateY(-2px);border-color:#5965a0}.thumb{width:100%;height:130px;object-fit:cover;border-radius:12px;margin:0 0 12px;background:#0b1020}.fileicon{width:43px;height:43px;border-radius:13px;background:#29284d;display:grid;place-items:center;font-size:21px;margin-bottom:13px}.item h3{margin:0 0 4px;font-size:15px;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:12px}.itemfoot{display:flex;justify-content:space-between;align-items:center;margin-top:17px;gap:8px}.tag{font-size:11px;color:#bdb5ff;background:#302d59;padding:5px 9px;border-radius:99px}.actions{display:flex;gap:7px}.iconbtn{background:#202c47;border:1px solid #354462;color:#dce5fa;border-radius:9px;padding:7px 9px}.iconbtn:hover{background:#334465}.empty{grid-column:1/-1;text-align:center;padding:55px 20px;color:var(--muted)}.empty b{display:block;color:var(--text);font-size:18px;margin-bottom:5px}
 .notice{margin-top:24px;padding:13px 16px;border:1px solid #34516a;background:#102434;border-radius:13px;color:#b7dce8;font-size:12px}
 dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius:19px;background:#131c32;color:var(--text);padding:0;box-shadow:0 25px 100px #000a}dialog::backdrop{background:#030712bb;backdrop-filter:blur(5px)}.modal{padding:23px}.modal h2{margin:0 0 6px}.modal p{margin:0 0 18px;color:var(--muted);font-size:13px}.field{display:block;margin:13px 0 6px;color:#c5d0e5;font-size:13px}.modal input,.modal textarea{width:100%;padding:11px 12px;background:#0d1528;border:1px solid var(--line);border-radius:10px;color:var(--text);outline:none}.modal textarea{min-height:95px;resize:vertical}#previewContent img,#previewContent video,#previewContent iframe{display:block;width:100%;max-height:65vh;min-height:240px;object-fit:contain;border:0;border-radius:12px;background:#080d19}#previewContent audio{width:100%}.modalactions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}.secondary{background:#202c47;color:var(--text);border:1px solid #354462;border-radius:11px;padding:11px 15px}.primary.small{padding:11px 15px}
-@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{align-items:start;flex-direction:column}.stats{gap:8px}.stat{padding:13px}.stat strong{font-size:21px}}@media(max-width:500px){.shell{padding:19px 14px 40px}.grid{grid-template-columns:1fr}.toolbar{flex-wrap:wrap}.search{flex-basis:100%}.filter{flex:1;min-width:0}.resultline{align-items:flex-start}.local{font-size:10px}.top{margin-bottom:26px}}
+.cloud-columns{display:grid;grid-template-columns:1fr 1fr;gap:14px}.cloud-space{min-width:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:#0e172a}.cloud-space h3{margin:5px 0}.cloud-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:12px}@media(max-width:760px){.cloud-columns{grid-template-columns:1fr}}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{align-items:start;flex-direction:column}.stats{gap:8px}.stat{padding:13px}.stat strong{font-size:21px}}@media(max-width:500px){.shell{padding:19px 14px 40px}.grid{grid-template-columns:1fr}.toolbar{flex-wrap:wrap}.search{flex-basis:100%}.filter{flex:1;min-width:0}.resultline{align-items:flex-start}.local{font-size:10px}.top{margin-bottom:26px}}
 </style>
 </head>
 <body>
@@ -38,7 +38,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:14px 0">
     <form id="cloudFileForm" class="stat" style="padding:14px">
       <strong>Ajouter un fichier</strong>
-      <label for="cloudFile" style="display:block;margin:10px 0 5px">Photo ou fichier</label>
+      <label for="cloudFileArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudFileArea" class="filter" style="width:100%"><option value="games">Fichiers de jeux</option><option value="ideas">Espace Idées</option></select><label for="cloudFile" style="display:block;margin:10px 0 5px">Photo ou fichier</label>
       <input id="cloudFile" type="file" required style="max-width:100%">
       <label for="cloudFileFolder" style="display:block;margin:10px 0 5px">Dossier</label>
       <input id="cloudFileFolder" maxlength="40" value="Général" style="width:100%">
@@ -46,7 +46,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
     </form>
     <form id="cloudNoteForm" class="stat" style="padding:14px">
       <strong>Ajouter une note</strong>
-      <label for="cloudNoteName" style="display:block;margin:10px 0 5px">Titre</label>
+      <label for="cloudNoteArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudNoteArea" class="filter" style="width:100%"><option value="ideas">Espace Idées</option><option value="games">Fichiers de jeux</option></select><label for="cloudNoteName" style="display:block;margin:10px 0 5px">Titre</label>
       <input id="cloudNoteName" maxlength="180" required placeholder="Titre de la note" style="width:100%">
       <label for="cloudNoteFolder" style="display:block;margin:10px 0 5px">Dossier</label>
       <input id="cloudNoteFolder" maxlength="40" value="Général" style="width:100%">
@@ -55,7 +55,7 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
       <button class="primary small" type="submit" style="margin-top:12px">Enregistrer la note</button>
     </form>
   </div>
-  <div id="cloudItems" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px"></div>
+  <div class="cloud-columns"><section class="cloud-space"><div class="eyebrow">01 · Inspiration</div><h3>💡 Espace Idées</h3><p class="meta">Images, notes, concepts et inspirations de jeux.</p><div id="cloudIdeas" class="cloud-list"></div></section><section class="cloud-space"><div class="eyebrow">02 · Bibliothèque</div><h3>🎮 Fichiers de jeux</h3><p class="meta">Projets, archives ZIP, ressources et fichiers de jeux.</p><div id="cloudGames" class="cloud-list"></div></section></div>
   <p style="font-size:12px;color:var(--muted);margin-top:14px">Important : le cloud nécessite un projet Supabase configuré et les règles de sécurité installées. Les éléments locaux ne sont pas copiés automatiquement. Chaque compte ne voit que ses propres éléments.</p>
 </section>
 
@@ -129,7 +129,8 @@ try{
 import { listCloudItems, addCloudNote, addCloudFile, downloadCloudFile, updateCloudItem, deleteCloudItem } from "./motamii-cloud.js";
 const $ = id => document.getElementById(id);
 const message = $("cloudMessage");
-const list = $("cloudItems");
+const ideasList = $("cloudIdeas");
+const gamesList = $("cloudGames");
 const say = text => { message.textContent = text; };
 const makeButton = (label, action) => {
   const b=document.createElement("button"); b.type="button"; b.className="secondary"; b.textContent=label;
@@ -159,8 +160,8 @@ function cardFor(item) {
   card.append(actions);return card;
 }
 async function refresh(){
-  $("cloudRefresh").disabled=true;say("Chargement de ton espace cloud…");list.replaceChildren();
-  try{const items=await listCloudItems();items.forEach(item=>list.append(cardFor(item)));say(items.length+" élément(s) dans ton espace cloud.");}
+  $("cloudRefresh").disabled=true;say("Chargement de ton espace cloud…");ideasList.replaceChildren();gamesList.replaceChildren();
+  try{const items=await listCloudItems();items.forEach(item=>(item.area==="ideas"?ideasList:gamesList).append(cardFor(item)));say(items.length+" élément(s) dans ton espace cloud : "+items.filter(x=>x.area==="ideas").length+" idée(s), "+items.filter(x=>x.area!=="ideas").length+" fichier(s) de jeux.");}
   catch(e){say("Cloud indisponible : "+e.message+" Vérifie ta connexion, la configuration Supabase et les règles SQL.");}
   finally{$("cloudRefresh").disabled=false;}
 }
