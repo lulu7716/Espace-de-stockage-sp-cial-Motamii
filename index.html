@@ -290,7 +290,8 @@ $("cloudBackupZip").addEventListener("click",async()=>{
     }
     zip.file("motamii-manifest.json",JSON.stringify(manifest,null,2));
     $("cloudBackupStatus").textContent="Compression de la sauvegarde…";
-    const archive=await zip.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:3}},meta=>{
+    // STORE évite une compression CPU coûteuse : les images, vidéos et archives sont souvent déjà compressées.
+    const archive=await zip.generateAsync({type:"blob",compression:"STORE"},meta=>{
       $("cloudBackupStatus").textContent="Compression : "+Math.round(meta.percent)+" %";
     });
     const url=URL.createObjectURL(archive);
