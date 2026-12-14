@@ -10,7 +10,7 @@ Motamii propose deux espaces distincts : un stockage local IndexedDB sur l'appar
 
 **Guide de mise en route :** [GUIDE_CONFIGURATION_SUPABASE.md](./GUIDE_CONFIGURATION_SUPABASE.md) — création du projet, installation du SQL, réglages du compte et tests à deux comptes. À suivre avec un parent avant d'utiliser le cloud.
 
-**Architecture de stockage prévue :** [GUIDE_CONFIGURATION_CLOUDFLARE_R2.md](./GUIDE_CONFIGURATION_CLOUDFLARE_R2.md) — Cloudflare Pages pour le site, Cloudflare R2 privé pour les fichiers et Supabase pour les comptes et les métadonnées. Le Worker est préparé, mais le raccordement complet et le déploiement ne sont pas encore terminés.
+**Stockage R2 facultatif :** [GUIDE_CONFIGURATION_CLOUDFLARE_R2.md](./GUIDE_CONFIGURATION_CLOUDFLARE_R2.md) — Cloudflare R2 privé pour les nouveaux fichiers, Supabase pour les comptes et les métadonnées. La couche applicative sait maintenant envoyer et lire des fichiers via le Worker lorsqu'une adresse HTTPS est enregistrée dans « Mon compte ». Le déploiement et les tests réels restent à faire.
 
 ## Préparation du stockage cloud avec Supabase
 
@@ -30,6 +30,18 @@ Le fichier [SUPABASE_SETUP.sql](./SUPABASE_SETUP.sql) prépare :
 5. Garde les clés secrètes côté serveur. Ne publie jamais de clé `service_role` dans le site et ne partage pas de mot de passe.
 
 Le site dispose maintenant de la page de compte et de la couche cloud. Il faut toutefois configurer le projet, exécuter ce SQL et tester les opérations avant d’y déposer de vrais fichiers personnels.
+
+## Utiliser le Worker R2 (facultatif)
+
+Après avoir créé et déployé le Worker avec un adulte, ouvre **Mon compte** et enregistre son adresse HTTPS dans le champ facultatif « Adresse du Worker Cloudflare ». Exécute d'abord la version à jour de `SUPABASE_SETUP.sql`, qui ajoute la colonne `storage_provider`.
+
+- Sans adresse Worker, les nouveaux fichiers continuent d'utiliser Supabase Storage.
+- Avec l'adresse Worker configurée, les nouveaux fichiers sont envoyés vers R2 ; les anciennes lignes restent marquées `supabase` et leurs fichiers continuent d'être lus depuis Supabase.
+- Les fichiers de plus de 6 Mio sont envoyés en parties multipart séquentielles de 8 Mio.
+- Les aperçus et téléchargements R2 passent par une réponse Blob dans le navigateur : les très gros fichiers peuvent donc demander de la mémoire disponible.
+- Les anciens fichiers Supabase ne sont pas déplacés automatiquement. Ne supprime pas l'ancien bucket pendant la migration.
+
+Le code n'a pas encore été testé sur un vrai compte Cloudflare/Supabase. Ne considère pas R2 comme opérationnel avant les essais avec deux comptes : accès privé, partage, révocation, corbeille, suppression définitive et restauration.
 
 ## Sécurité
 
