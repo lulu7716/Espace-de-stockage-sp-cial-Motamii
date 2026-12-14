@@ -75,6 +75,18 @@ Si un test échoue, arrêtez l'utilisation du cloud et demandez une vérificatio
 
 Chaque compte Motamii dispose de sa propre bibliothèque privée grâce à son identifiant utilisateur et aux règles RLS. Toutefois, plusieurs comptes créés dans **un même projet Supabase** utilisent le même bucket Storage et partagent donc le quota de stockage du projet. Ajouter des comptes ne crée pas d'espace cloud supplémentaire et ne rend pas le stockage illimité. N'essaie pas de contourner les quotas en multipliant les projets ou les comptes.
 
+## Protection du quota Motamii
+
+Le script SQL installe aussi une limite commune de **700 Mio** sur le bucket `motamii-files`, avec une limite de **50 Mio par fichier**. Cette réserve laisse de la marge par rapport au quota gratuit annoncé par Supabase ; elle ne remplace pas la vérification des quotas réels du fournisseur.
+
+- Le site affiche l'espace utilisé et l'espace restant pour tous les comptes du même projet.
+- Avant chaque envoi, Motamii vérifie la place disponible. Si le fichier ne rentre pas, l'envoi est bloqué et un message explique comment libérer de la place.
+- Une règle PostgreSQL contrôle aussi les ajouts directement dans le stockage, y compris si plusieurs comptes envoient en même temps.
+- Mettre un fichier dans la corbeille ne libère pas d'espace. Il faut le supprimer **définitivement** pour que le stockage soit réellement récupéré.
+- Cette protection compte uniquement les objets du bucket Motamii. Le projet Supabase doit donc être réservé à Motamii et ne pas héberger d'autres fichiers dans d'autres buckets. Le quota du fournisseur peut aussi inclure d'autres usages du projet ou de l'organisation.
+
+Après toute modification du fichier `SUPABASE_SETUP.sql`, le script entier doit être exécuté dans SQL Editor par l'adulte responsable. Tant que la fonction de quota n'est pas installée, Motamii bloque les envois cloud par sécurité.
+
 ## 7. Limite de taille appliquée par Motamii
 
 Pour rester dans une configuration sans paiement, l'interface bloque tout fichier cloud de plus de 50 Mio avant de lancer l'envoi. Le fichier reste sur ton appareil : tu peux le conserver en stockage local si le navigateur dispose d'assez de place. Cette limite est une protection de l'application ; vérifie toujours les quotas et conditions affichés par Supabase, qui peuvent évoluer.
