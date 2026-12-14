@@ -26,16 +26,17 @@ create table if not exists public.motamii_items (
 create index if not exists motamii_items_user_created_idx
   on public.motamii_items (user_id, created_at desc);
 
--- Fournisseur du binaire : les lignes existantes restent sur Supabase pendant la migration progressive.\nalter table public.motamii_items add column if not exists storage_provider text not null default 'supabase';\nalter table public.motamii_items drop constraint if exists motamii_items_storage_provider_check;\nalter table public.motamii_items add constraint motamii_items_storage_provider_check check (storage_provider in ('supabase', 'r2'));\n\n-- Corbeille Motamii : la suppression normale conserve l'élément pendant sa période de rétention.
+-- Fournisseur du binaire : les lignes existantes restent sur Supabase pendant la migration progressive.
+alter table public.motamii_items add column if not exists storage_provider text not null default 'supabase';
+alter table public.motamii_items drop constraint if exists motamii_items_storage_provider_check;
+alter table public.motamii_items add constraint motamii_items_storage_provider_check check (storage_provider in ('supabase', 'r2'));
+
+-- Corbeille Motamii : la suppression normale conserve l'élément pendant sa période de rétention.
 alter table public.motamii_items add column if not exists deleted_at timestamptz;
 create index if not exists motamii_items_trash_idx
   on public.motamii_items (user_id, deleted_at)
   where deleted_at is not null;
 
--- Accélère l'affichage des bibliothèques filtrées par espace, catégorie et dossier.
-create index if not exists motamii_items_library_browse_idx
-  on public.motamii_items (user_id, area, category, folder, created_at desc)
-  where deleted_at is null;
 
 alter table public.motamii_items enable row level security;
 
@@ -126,6 +127,11 @@ alter table public.motamii_items add constraint motamii_items_area_check check (
 alter table public.motamii_items add column if not exists category text not null default 'other';
 alter table public.motamii_items drop constraint if exists motamii_items_category_check;
 alter table public.motamii_items add constraint motamii_items_category_check check (category in ('game','scratch','image','audio','video','texture','document','archive','other'));
+
+-- Index de navigation créé après l'ajout des colonnes nécessaires.
+create index if not exists motamii_items_library_browse_idx
+  on public.motamii_items (user_id, area, category, folder, created_at desc)
+  where deleted_at is null;
 
 -- Renforcement supplémentaire : privilèges SQL et index de bibliothèque.
 alter table public.motamii_items enable row level security;
