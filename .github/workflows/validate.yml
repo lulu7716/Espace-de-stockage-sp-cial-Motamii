@@ -23,6 +23,8 @@ jobs:
             [ -f "$file" ] || continue
             echo "Vérification de $file"
             node --check "$file"
+          echo "Vérification du Worker Cloudflare"
+          node --check cloudflare-worker/src/index.js
           done
       - name: Vérifier les scripts intégrés à index.html
         run: python3 scripts/check-inline-js.py
