@@ -7,7 +7,7 @@ checked = 0
 
 for html_path in (Path("index.html"), Path("compte.html")):
     html = html_path.read_text(encoding="utf-8")
-    scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", html, flags=re.IGNORECASE | re.DOTALL)
+    scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.IGNORECASE | re.DOTALL)
 
     for number, source in enumerate(scripts, start=1):
         if not source.strip():
