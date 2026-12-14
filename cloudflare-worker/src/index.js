@@ -59,6 +59,17 @@ function assertMultipart(uploadId, partNumber) {
   }
 }
 
+function limitStream(stream, maxBytes) {
+  let total = 0;
+  return stream.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      total += chunk.byteLength;
+      if (total > maxBytes) throw new HttpError("Fichier trop volumineux pour un envoi simple. Utilise le transfert fractionné.", 413);
+      controller.enqueue(chunk);
+    }
+  }));
+}
+
 async function readLimitedBody(request, maxBytes) {
   if (!request.body) throw new HttpError("Partie absente.");
   const declared = request.headers.get("content-length");
@@ -219,7 +230,11 @@ export default {
         const key = request.headers.get("x-motamii-key") || "";
         assertUploadKey(key, auth);
         if (!request.body) throw new HttpError("Fichier absent.");
-        const object = await env.MOTAMII_BUCKET.put(key, request.body, {
+        const declaredSize = request.headers.get("content-length");
+        if (declaredSize !== null && (!/^\\d+$/.test(declaredSize) || Number(declaredSize) > 6 * 1024 * 1024)) {
+          throw new HttpError("Fichier trop volumineux pour un envoi simple. Utilise le transfert fractionné.", 413);
+        }
+        const object = await env.MOTAMII_BUCKET.put(key, limitStream(request.body, 6 * 1024 * 1024), {
           httpMetadata: { contentType: request.headers.get("content-type") || "application/octet-stream" }
         });
         return reply({ ok: true, key, etag: object.httpEtag }, 201, origin);
@@ -286,7 +301,7 @@ export default {
         }
         if (request.method === "POST" && action === "complete") {
           const upload = env.MOTAMII_BUCKET.resumeMultipartUpload(key, uploadId);
-          const body = await request.json();
+          const body = JSON.parse(new TextDecoder().decode(await readLimitedBody(request, 2 * 1024 * 1024)));
           if (!Array.isArray(body.parts) || !body.parts.length || body.parts.length > MAX_PARTS) {
             throw new HttpError("Liste de parties invalide.");
           }
