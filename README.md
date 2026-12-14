@@ -136,7 +136,7 @@ Pour activer cette fonction, exécute à nouveau l'intégralité de `SUPABASE_SE
 
 Dans l'espace cloud, le bouton **Exporter mes notes et mon inventaire** télécharge un fichier JSON contenant les notes personnelles et la liste descriptive des fichiers. Ce manifeste ne contient pas les fichiers eux-mêmes. Pour une vraie copie des contenus, télécharge chaque fichier depuis Motamii et conserve les copies sur un autre appareil ou support. Vérifie que les copies s'ouvrent. Les fichiers partagés reçus ne sont pas inclus dans l'export personnel. Les téléchargements cloud comparent maintenant la taille reçue à la taille enregistrée. Les petits envois réessaient jusqu'à trois fois en cas d'erreur ; les gros envois conservent leur mécanisme de reprise TUS.
 
-La suppression cloud vérifie aussi que l'élément appartient au compte connecté. Pour un fichier, Motamii retire d'abord sa fiche ; si la suppression du contenu échoue, il tente de restaurer la fiche afin que l'élément reste visible. Cette protection réduit le risque de disparition accidentelle, mais ne remplace pas une sauvegarde indépendante.
+La suppression définitive cloud vérifie à nouveau côté serveur que l'élément appartient au compte connecté et se trouve dans la corbeille. Pour un fichier, Motamii demande d'abord au stockage de supprimer le contenu, puis supprime sa fiche. Si le stockage refuse, la fiche et ses partages restent dans la corbeille. Si le contenu est supprimé mais que la suppression de la fiche échoue ensuite, la fiche reste dans la corbeille et Motamii affiche un message pour relancer l'opération. Cette protection réduit le risque de perte de métadonnées, mais ne remplace pas une sauvegarde indépendante.
 
 ### Reprise après un envoi échoué
 
@@ -148,7 +148,7 @@ Le bouton **Créer une sauvegarde complète ZIP** prépare une archive qui conti
 
 ### Restaurer une sauvegarde ZIP
 
-Dans **Protéger mes données**, sélectionne une archive créée par Motamii puis utilise **Vérifier et restaurer cette sauvegarde**. Motamii vérifie le format et l'identifiant du compte d'origine, puis ajoute les notes et les fichiers à ce compte sans supprimer les éléments déjà présents. Les éléments restaurés portent la mention « (restauré) » pour les distinguer. Les fichiers manquants, altérés ou refusés par les limites du stockage sont signalés comme échecs ; une restauration partielle ne doit pas être considérée comme complète. Garde toujours le ZIP original jusqu'à avoir vérifié les éléments restaurés. Cette fonction doit encore être testée dans un navigateur avec un projet Supabase réel.
+Dans **Protéger mes données**, sélectionne une archive créée par Motamii puis utilise **Vérifier et restaurer cette sauvegarde**. Motamii vérifie le format et l'identifiant du compte d'origine, puis ajoute les notes et les fichiers à ce compte sans supprimer les éléments déjà présents. Les éléments restaurés portent la mention « (restauré) » pour les distinguer. Si le manifeste indique des téléchargements échoués, Motamii affiche leur nombre et demande confirmation avant de commencer : tu peux annuler la restauration. Les fichiers manquants, altérés ou refusés par les limites du stockage sont signalés comme échecs ; une restauration partielle ne doit pas être considérée comme complète. Garde toujours le ZIP original jusqu'à avoir vérifié les éléments restaurés. Cette fonction doit encore être testée dans un navigateur avec un projet Supabase réel.
 
 ### Limites et gros fichiers
 
