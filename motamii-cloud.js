@@ -189,18 +189,20 @@ export async function shareCloudItem(itemId, shareCode) {
 }
 
 export async function listIncomingShares() {
-  await getCloudUser();
+  const user = await getCloudUser();
   const { data, error } = await getCloudClient().from("motamii_shares")
     .select("id,created_at,item:motamii_items!inner(id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at)")
+    .eq("recipient_id", user.id)
     .order("created_at", { ascending: false });
   if (error) throw error;
   return (data || []).filter(share => share.item).map(share => ({ ...share.item, share_id: share.id, shared_at: share.created_at }));
 }
 
 export async function listOutgoingShares() {
-  await getCloudUser();
+  const user = await getCloudUser();
   const { data, error } = await getCloudClient().from("motamii_shares")
     .select("id,created_at,recipient_id,item:motamii_items!inner(id,name,kind)")
+    .eq("owner_id", user.id)
     .order("created_at", { ascending: false });
   if (error) throw error;
   return data || [];
