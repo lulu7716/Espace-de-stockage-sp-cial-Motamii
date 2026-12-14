@@ -27,3 +27,14 @@ Cette étape prépare la base sécurisée, mais ne connecte pas encore le site �
 ## Sécurité
 
 Un code ou mot de passe placé uniquement dans le JavaScript du navigateur ne protège pas un espace privé. Les règles d'accès doivent être appliquées par Supabase côté serveur. Le bucket est conçu pour rester privé.
+
+
+## Préparation de l'authentification
+
+Deux fichiers de base sont disponibles :
+- `supabase-config.example.js` : modèle de configuration sans aucune clé réelle ;
+- `supabase-auth.js` : fonctions de connexion, déconnexion, lecture de session et inscription contrôlée.
+
+L'inscription est volontairement désactivée (`ALLOW_SIGN_UP = false`). Le module n'est pas encore relié à l'interface ni aux opérations de fichiers. Pour l'activer, il faudra créer un projet Supabase, copier le modèle en `supabase-config.js`, renseigner uniquement l'URL et la clé publique, puis vérifier les réglages d'authentification et les politiques de sécurité. Le fichier personnel `supabase-config.js` ne doit pas être publié dans GitHub.
+
+N'utilise jamais de clé `service_role` dans le navigateur. Ne partage aucun mot de passe ou secret dans une conversation.
