@@ -48,24 +48,18 @@ R2 propose un quota mensuel gratuit, mais son usage au-delà de ce quota peut ê
 Un code ou mot de passe placé uniquement dans le JavaScript du navigateur ne protège pas un espace privé. Les règles d'accès doivent être appliquées par Supabase côté serveur. Le bucket est conçu pour rester privé. Motamii ne possède pas d'antivirus intégré : les aperçus sont limités aux images raster courantes, les autres formats sont servis en téléchargement, et chaque fichier doit rester considéré comme potentiellement dangereux tant qu'il n'a pas été vérifié par la protection de l'appareil. Les liens R2 signés expirent après 2 minutes ; un lien déjà délivré peut rester utilisable jusqu'à cette expiration, même après révocation d'un partage.
 
 
-## Préparation de l'authentification
+## Configuration Supabase commune
 
-Deux fichiers de base sont disponibles :
-- `supabase-config.example.js` : modèle de configuration sans aucune clé réelle ;
-- `supabase-auth.js` : fonctions de connexion, déconnexion, lecture de session et inscription contrôlée.
+Le fichier `supabase-config.js` contient la configuration publique de l'unique projet Supabase de Motamii. Le propriétaire du projet renseigne l'URL et la clé publishable une seule fois dans ce fichier avant publication. Le fichier est inclus dans le site : aucun utilisateur n'a à configurer Supabase sur son appareil.
 
-Ce module est conservé comme base technique. La page `compte.html` utilise la configuration publique enregistrée sur l'appareil et gère la connexion et la création de compte. Ne publie jamais de clé secrète ou `service_role`.
-
-N'utilise jamais de clé `service_role` dans le navigateur. Ne partage aucun mot de passe ou secret dans une conversation.
+Chaque personne crée uniquement son compte Motamii dans ce projet commun. Les bibliothèques restent privées grâce aux règles RLS. Ne publie jamais de clé `service_role`, `sb_secret_` ou de mot de passe dans le code.
 
 
 ## Page de compte
 
 La page `compte.html` fournit une interface de connexion et de création de compte Supabase. Le lien **Mon compte** est présent dans l'en-tête de `index.html`.
 
-La page demande l'URL Supabase et la clé publique publishable/anon, puis les conserve dans le stockage local du navigateur. Le mot de passe n'est pas enregistré par cette page. La création de compte peut être soumise à la confirmation d'adresse e-mail selon les réglages Supabase.
-
-La page de compte est reliée à l'authentification utilisée par l'espace cloud. La configuration Supabase doit être renseignée sur chaque appareil utilisé.
+La page de compte utilise automatiquement le projet Supabase commun défini dans `supabase-config.js`. Elle ne demande aucune URL ni clé à l'utilisateur. Chaque personne se connecte avec son propre compte Motamii ; la création de compte peut nécessiter une confirmation par e-mail selon les réglages Supabase.
 
 ## Hébergement
 
@@ -96,7 +90,7 @@ L'interface principale contient maintenant un panneau **Mon espace cloud** reli�
 - de télécharger les fichiers cloud ;
 - de modifier le nom et le dossier, ou de supprimer un élément.
 
-Le stockage local existant reste séparé et n'est pas effacé ni transféré automatiquement. Le panneau cloud ne fonctionnera qu'une fois le projet Supabase créé, le script SQL exécuté et la configuration publique renseignée sur la page **Mon compte**. Cette liaison est une première intégration à tester : ne l'utilise pas encore pour des documents importants ou confidentiels.
+Le stockage local existant reste séparé et n'est pas effacé ni transféré automatiquement. Le panneau cloud ne fonctionnera qu'une fois le projet Supabase créé, le script SQL exécuté et les deux valeurs publiques renseignées une seule fois par le propriétaire dans `supabase-config.js`. Cette liaison est une première intégration à tester : ne l'utilise pas encore pour des documents importants ou confidentiels.
 
 
 ## Deux espaces distincts : idées et jeux
@@ -142,7 +136,7 @@ Chaque compte possède un code Motamii individuel généré par Supabase. Le pro
 
 Le propriétaire voit ses partages envoyés et peut utiliser **Retirer l'accès**. Le partage est limité à l'élément choisi : aucun lien public n'est créé et le bucket Storage reste privé. Le SQL crée les profils, les codes, la table de partages, les fonctions RPC contrôlées et les politiques RLS/Storage correspondantes. Les comptes existants reçoivent aussi un profil lors de l'exécution du script.
 
-Pour activer cette fonction, exécute à nouveau l'intégralité de `SUPABASE_SETUP.sql` dans le SQL Editor Supabase. Le script utilise des créations conditionnelles et remplace les politiques/fonctions concernées. Les deux personnes doivent disposer de leur propre compte Motamii et avoir configuré le même projet Supabase sur leur appareil. Ne partage ton code qu'avec une personne de confiance : il sert à identifier ton compte pour les invitations.
+Pour activer cette fonction, exécute à nouveau l'intégralité de `SUPABASE_SETUP.sql` dans le SQL Editor Supabase. Le script utilise des créations conditionnelles et remplace les politiques/fonctions concernées. Les deux personnes doivent disposer de leur propre compte Motamii. Le site les relie automatiquement au même projet Supabase commun. Ne partage ton code qu'avec une personne de confiance : il sert à identifier ton compte pour les invitations.
 
 **À vérifier avant usage réel :** créer deux comptes de test, copier le code du destinataire, partager un fichier et une note, vérifier que le second compte ne peut que les lire/télécharger, puis retirer l'accès et confirmer que le téléchargement échoue. Ces tests n'ont pas encore été exécutés sur un projet Supabase réel.
 
