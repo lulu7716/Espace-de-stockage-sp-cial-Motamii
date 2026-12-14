@@ -323,7 +323,7 @@ async function refresh(){
   try{
     const user=await getCloudUser();currentUserId=user.id;
     const results=await Promise.all([listCloudItems(),listIncomingShares(),listOutgoingShares(),getMyShareCode(),listTrashItems(),listCloudFolders()]);
-    allCloudItems=results[0];allCloudFolders=results[5];renderCloudFolders();renderCloudItems();renderTrashItems(results[4]);$("dashTrash").textContent=results[4].length;
+    allCloudItems=results[0];allCloudFolders=results[5];if(openedCloudFolder&&!allCloudFolders.some(folder=>folder.id===openedCloudFolder.id))openedCloudFolder=null;renderCloudFolders();renderCloudItems();renderTrashItems(results[4]);$("dashTrash").textContent=results[4].length;
     const incoming=results[1],outgoing=results[2],own=allCloudItems.filter(x=>x.user_id===currentUserId);
     $("myShareCode").textContent=results[3]||"Code indisponible";
     const sharedList=$("cloudSharedItems");sharedList.replaceChildren();
