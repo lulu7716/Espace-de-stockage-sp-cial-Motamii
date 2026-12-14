@@ -54,7 +54,7 @@ function assertMultipart(uploadId, partNumber) {
 }
 
 function cleanFilename(value) {
-  return String(value || "fichier").split("").map(char =>
+  return String(value || "fichier").split("").map(char => char.charCodeAt(0) === 13 || char.charCodeAt(0) === 10 || char === '"' || char.charCodeAt(0) === 92 ? "_" : char).join("").slice(0, 120) || "fichier";
     char === "\\r" || char === "\\n" || char === '"' || char === "\\\\" ? "_" : char
   ).join("").slice(0, 120) || "fichier";
 }
@@ -126,7 +126,7 @@ export default {
         headers.set("etag", object.httpEtag);
         headers.set("content-length", String(object.size));
         headers.set("cache-control", "private, no-store");
-        const filename = String(payload.filename || "fichier").replace(/[\\r\\n"\\\\]/g, "_").slice(0, 120) || "fichier";
+        const filename = cleanFilename(payload.filename);
         const disposition = payload.inline ? "inline" : "attachment";
         headers.set("content-disposition", disposition + '; filename="' + filename + '"; filename*=UTF-8\'\'' + encodeURIComponent(filename));
         headers.set("access-control-allow-origin", origin);
@@ -144,7 +144,7 @@ export default {
           ownerId: item.user_id,
           itemId: item.id,
           key: item.storage_path,
-          filename: String(item.name || "fichier").replace(/[\\r\\n"\\\\]/g, "_").slice(0, 120),
+          filename: cleanFilename(item.name),
           inline: url.searchParams.get("inline") === "1",
           exp: Math.floor(Date.now() / 1000) + 120
         };
