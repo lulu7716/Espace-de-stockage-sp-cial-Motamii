@@ -28,3 +28,8 @@ jobs:
           node --check cloudflare-worker/src/index.js
       - name: Vérifier les scripts intégrés aux pages HTML
         run: python3 scripts/check-inline-js.py
+
+      - name: Installer l'analyseur PostgreSQL
+        run: python3 -m pip install --disable-pip-version-check pglast
+      - name: Vérifier le SQL Supabase
+        run: python3 scripts/check-supabase-sql.py
