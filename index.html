@@ -347,6 +347,8 @@ $("cloudBackupRestore").addEventListener("click",async()=>{
     const manifest=JSON.parse(await manifestEntry.async("string"));
     if(manifest.format!=="motamii-full-backup-v1")throw new Error("Format de sauvegarde non reconnu.");
     if(manifest.account_id!==currentUserId)throw new Error("Cette sauvegarde appartient à un autre compte Motamii. Connecte-toi au compte d'origine.");
+    if(!Array.isArray(manifest.download_failures))throw new Error("Le manifeste ne contient pas la liste de vérification des téléchargements.");
+    if(manifest.download_failures.length>0&&!confirm("Attention : cette sauvegarde est PARTIELLE. "+manifest.download_failures.length+" fichier(s) n'ont pas été inclus lors de sa création. Tu peux restaurer les éléments présents, mais cela ne récupérera pas les fichiers manquants. Continuer ?"))throw new Error("Restauration partielle annulée. Conserve le ZIP et crée une nouvelle sauvegarde après avoir corrigé les erreurs.");
     // Contrôle la taille décompressée annoncée par le ZIP avant d'extraire ses fichiers.
     const zipExpandedLimit=100*1024*1024;
     let expandedBytes=0;
