@@ -126,6 +126,8 @@ async function uploadCloudObject(api, file, path, onProgress, originalName = fil
       const previousPath = previous.find(entry => {
         const candidate = entry.metadata?.objectName;
         return typeof candidate === "string"
+          && entry.metadata?.bucketName === BUCKET
+          && entry.size === file.size
           && candidate.startsWith(path.slice(0, path.indexOf("/") + 1))
           && candidate.endsWith("-" + safeFileName(originalName));
       });
@@ -159,7 +161,7 @@ export async function addCloudFile({ file, name, folder, area = "games", categor
     .insert(row)
     .select("id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,created_at,updated_at").single();
   if (error) {
-    const cleanup = await api.storage.from(BUCKET).remove([path]);
+    const cleanup = await api.storage.from(BUCKET).remove([storedPath]);
     if (cleanup.error) {
       throw new Error("La fiche du fichier n'a pas pu être enregistrée. Le fichier envoyé peut rester temporairement dans le stockage ; conserve le nom et contacte l'adulte responsable avant de réessayer. Détail : " + error.message);
     }
