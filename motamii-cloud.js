@@ -44,8 +44,21 @@ export async function listCloudItems() {
   await getCloudUser();
   const { data, error } = await getCloudClient()
     .from("motamii_items")
-    .select("id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at")
+    .select("id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at,deleted_at")
+    .is("deleted_at", null)
     .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data || [];
+}
+
+export async function listTrashItems() {
+  const user = await getCloudUser();
+  const { data, error } = await getCloudClient()
+    .from("motamii_items")
+    .select("id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at,deleted_at")
+    .eq("user_id", user.id)
+    .not("deleted_at", "is", null)
+    .order("deleted_at", { ascending: false });
   if (error) throw error;
   return data || [];
 }
@@ -175,29 +188,52 @@ export async function updateCloudItem(itemId, changes) {
 
 export async function deleteCloudItem(item) {
   const user = await getCloudUser();
-  const api = getCloudClient();
-  if (!item || !item.id || item.user_id !== user.id) {
-    throw new Error("Suppression refusée : cet élément n'appartient pas à ton compte.");
+  if (!item || !item.id || item.user_id !== user.id || item.deleted_at) {
+    throw new Error("Mise à la corbeille refusée : cet élément n'appartient pas à ton compte ou s'y trouve déjà.");
   }
+  const { data, error } = await getCloudClient().from("motamii_items")
+    .update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+    .eq("id", item.id).eq("user_id", user.id).is("deleted_at", null)
+    .select("id").single();
+  if (error) throw error;
+  if (!data) throw new Error("Élément introuvable. Actualise la bibliothèque.");
+}
 
-  // Supprimer d'abord la fiche évite de perdre le fichier si la base refuse la suppression.
+export async function restoreCloudItem(item) {
+  const user = await getCloudUser();
+  if (!item || !item.id || item.user_id !== user.id || !item.deleted_at) {
+    throw new Error("Restauration refusée : cet élément n'est pas dans ta corbeille.");
+  }
+  const { data, error } = await getCloudClient().from("motamii_items")
+    .update({ deleted_at: null, updated_at: new Date().toISOString() })
+    .eq("id", item.id).eq("user_id", user.id).not("deleted_at", "is", null)
+    .select("id").single();
+  if (error) throw error;
+  if (!data) throw new Error("Élément introuvable dans la corbeille. Actualise la page.");
+}
+
+export async function permanentlyDeleteCloudItem(item) {
+  const user = await getCloudUser();
+  const api = getCloudClient();
+  if (!item || !item.id || item.user_id !== user.id || !item.deleted_at) {
+    throw new Error("Suppression définitive refusée : place d'abord l'élément dans la corbeille.");
+  }
   const { data: removedRows, error: rowError } = await api.from("motamii_items")
     .delete().eq("id", item.id).eq("user_id", user.id)
-    .select("id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at");
+    .not("deleted_at", "is", null)
+    .select("id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at,deleted_at");
   if (rowError) throw rowError;
   if (!removedRows || removedRows.length !== 1) {
-    throw new Error("Aucun élément supprimé. Actualise la bibliothèque puis réessaie.");
+    throw new Error("Aucun élément supprimé. Actualise la corbeille puis réessaie.");
   }
-
   if (item.kind === "file" && item.storage_path) {
     const { error: storageError } = await api.storage.from(BUCKET).remove([item.storage_path]);
     if (storageError) {
-      // Si le fichier n'a pas pu être retiré, restaure sa fiche pour ne pas le faire disparaître de la bibliothèque.
       const { error: restoreError } = await api.from("motamii_items").insert(removedRows[0]);
       if (restoreError) {
-        throw new Error("Le fichier est toujours dans le stockage, mais sa fiche n'a pas pu être restaurée automatiquement. Ne réessaie pas de le supprimer ; demande de l'aide à l'adulte qui gère le projet. Détail : " + restoreError.message);
+        throw new Error("Le fichier est toujours dans le stockage, mais sa fiche n'a pas pu être restaurée. Demande de l'aide à l'adulte responsable. Détail : " + restoreError.message);
       }
-      throw new Error("Le fichier n'a pas été supprimé du stockage. Sa fiche a été restaurée ; réessaie plus tard. Détail : " + storageError.message);
+      throw new Error("Le fichier n'a pas été supprimé du stockage. Sa fiche a été restaurée dans la corbeille ; réessaie plus tard. Détail : " + storageError.message);
     }
   }
 }
