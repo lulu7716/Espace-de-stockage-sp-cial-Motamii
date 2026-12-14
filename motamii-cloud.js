@@ -1,6 +1,6 @@
-// Motamii — couche de stockage cloud Supabase.
-// Utilise uniquement l'URL et la clé publique configurées sur l'appareil.
-// La sécurité réelle repose sur les politiques RLS et Storage du projet Supabase.
+// Motamii — couche cloud : Supabase pour les comptes/métadonnées, Supabase Storage ou R2 pour les fichiers.
+// Les accès R2 passent par le Worker HTTPS et le jeton de session Supabase.
+// Les politiques RLS restent l'autorité pour les métadonnées et les partages.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const CONFIG_KEY = "motamii-supabase-public-config";
@@ -286,7 +286,7 @@ export async function addCloudFile({ file, name, folder, area = "games", categor
   };
   const { data, error } = await api.from("motamii_items")
     .insert(row)
-    .select("id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,created_at,updated_at").single();
+    .select("id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,storage_provider,created_at,updated_at").single();
   if (error) {
     const cleanup = useR2 ? await deleteR2Orphan(storedPath).then(() => ({ error: null })).catch(cleanupError => ({ error: cleanupError })) : await api.storage.from(BUCKET).remove([storedPath]);
     if (cleanup.error) {
