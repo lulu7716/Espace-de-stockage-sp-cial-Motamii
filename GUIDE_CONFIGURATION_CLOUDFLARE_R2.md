@@ -41,11 +41,13 @@ Conserve le projet Supabase, ses tables, les politiques RLS et les fonctions de 
 
 - Le stockage R2 gratuit est soumis aux quotas et aux conditions Cloudflare ; il n'est pas illimité ni garanti gratuit pour toujours.
 - Le Worker utilise des blocs de 8 Mio. R2 impose au moins 5 Mio pour chaque partie multipart sauf la dernière.
+- Les envois simples sont limités à 6 Mio ; les envois plus gros passent par des blocs multipart plafonnés à 8 Mio chacun. Le Worker limite aussi la taille des données JSON de finalisation.
 - Cloudflare Free limite chaque requête entrante vers un Worker à 100 Mo : les blocs séparés évitent de dépasser cette limite pour un fichier complet, mais chaque bloc reste soumis à la limite de requête.
 - R2 multipart peut techniquement aller jusqu'à 5 Tio par objet, mais cela ne signifie pas que l'offre gratuite fournit cette capacité : les quotas gratuits restent limités.
 - Les fichiers déjà présents dans Supabase Storage ne sont pas déplacés automatiquement vers R2. Il faudra prévoir une migration contrôlée et vérifier chaque fichier avant suppression de l'ancienne copie.
 - Les comptes, partages et données existants ne doivent pas être supprimés pendant la migration.
 - Avant d'utiliser de vrais fichiers, tester avec deux comptes de démonstration : accès personnel, partage, révocation, corbeille, suppression définitive et refus d'accès entre comptes.
+- Motamii ne contient pas d'antivirus. Les aperçus sont limités aux images raster courantes ; les autres fichiers sont téléchargés comme pièces jointes. Cette précaution ne garantit pas qu'un fichier soit sans danger : n'ouvre que les fichiers de confiance et utilise la protection à jour de l'appareil.
 
 ## État actuel
 
