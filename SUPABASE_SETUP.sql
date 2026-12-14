@@ -26,6 +26,12 @@ create table if not exists public.motamii_items (
 create index if not exists motamii_items_user_created_idx
   on public.motamii_items (user_id, created_at desc);
 
+-- Corbeille Motamii : la suppression normale conserve l'élément pendant sa période de rétention.
+alter table public.motamii_items add column if not exists deleted_at timestamptz;
+create index if not exists motamii_items_trash_idx
+  on public.motamii_items (user_id, deleted_at)
+  where deleted_at is not null;
+
 alter table public.motamii_items enable row level security;
 
 drop policy if exists "Users can read their own Motamii items" on public.motamii_items;
@@ -142,14 +148,14 @@ create policy "Owners can revoke their Motamii shares" on public.motamii_shares 
 revoke all on public.motamii_shares from anon, authenticated;
 grant select, delete on public.motamii_shares to authenticated;
 drop policy if exists "Recipients can read items shared with them" on public.motamii_items;
-create policy "Recipients can read items shared with them" on public.motamii_items for select to authenticated using (exists (select 1 from public.motamii_shares s where s.item_id = motamii_items.id and s.recipient_id = (select auth.uid())));
+create policy "Recipients can read items shared with them" on public.motamii_items for select to authenticated using (deleted_at is null and exists (select 1 from public.motamii_shares s where s.item_id = motamii_items.id and s.recipient_id = (select auth.uid())));
 create or replace function public.motamii_my_share_code() returns uuid language sql stable security definer set search_path = public, pg_temp as $$ select share_code from public.motamii_profiles where user_id = (select auth.uid()); $$;
 revoke all on function public.motamii_my_share_code() from public, anon;
 grant execute on function public.motamii_my_share_code() to authenticated;
-create or replace function public.motamii_share_item(p_item_id uuid, p_share_code uuid) returns void language plpgsql security definer set search_path = public, pg_temp as $$ declare v_owner uuid; v_recipient uuid; begin if auth.uid() is null then raise exception 'Connexion requise.'; end if; select user_id into v_owner from public.motamii_items where id = p_item_id; if v_owner is null or v_owner <> auth.uid() then raise exception 'Tu ne peux partager que tes propres éléments.'; end if; select user_id into v_recipient from public.motamii_profiles where share_code = p_share_code; if v_recipient is null then raise exception 'Code Motamii introuvable.'; end if; if v_recipient = auth.uid() then raise exception 'Tu ne peux pas partager avec ton propre compte.'; end if; insert into public.motamii_shares (item_id, owner_id, recipient_id) values (p_item_id, auth.uid(), v_recipient) on conflict (item_id, recipient_id) do nothing; end; $$;
+create or replace function public.motamii_share_item(p_item_id uuid, p_share_code uuid) returns void language plpgsql security definer set search_path = public, pg_temp as $$ declare v_owner uuid; v_recipient uuid; begin if auth.uid() is null then raise exception 'Connexion requise.'; end if; select user_id into v_owner from public.motamii_items where id = p_item_id and deleted_at is null; if v_owner is null or v_owner <> auth.uid() then raise exception 'Tu ne peux partager que tes propres éléments.'; end if; select user_id into v_recipient from public.motamii_profiles where share_code = p_share_code; if v_recipient is null then raise exception 'Code Motamii introuvable.'; end if; if v_recipient = auth.uid() then raise exception 'Tu ne peux pas partager avec ton propre compte.'; end if; insert into public.motamii_shares (item_id, owner_id, recipient_id) values (p_item_id, auth.uid(), v_recipient) on conflict (item_id, recipient_id) do nothing; end; $$;
 revoke all on function public.motamii_share_item(uuid, uuid) from public, anon;
 grant execute on function public.motamii_share_item(uuid, uuid) to authenticated;
 drop policy if exists "Recipients can download shared Motamii files" on storage.objects;
-create policy "Recipients can download shared Motamii files" on storage.objects for select to authenticated using (bucket_id = 'motamii-files' and exists (select 1 from public.motamii_items i join public.motamii_shares s on s.item_id = i.id where i.storage_path = storage.objects.name and s.recipient_id = (select auth.uid())));
+create policy "Recipients can download shared Motamii files" on storage.objects for select to authenticated using (bucket_id = 'motamii-files' and exists (select 1 from public.motamii_items i join public.motamii_shares s on s.item_id = i.id where i.storage_path = storage.objects.name and i.deleted_at is null and s.recipient_id = (select auth.uid())));
 
 revoke all on function public.motamii_create_profile() from public, anon, authenticated;
