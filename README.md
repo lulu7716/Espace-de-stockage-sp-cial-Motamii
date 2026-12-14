@@ -78,3 +78,14 @@ L'interface principale contient maintenant un panneau **Mon espace cloud** reli�
 - de modifier le nom et le dossier, ou de supprimer un élément.
 
 Le stockage local existant reste séparé et n'est pas effacé ni transféré automatiquement. Le panneau cloud ne fonctionnera qu'une fois le projet Supabase créé, le script SQL exécuté et la configuration publique renseignée sur la page **Mon compte**. Cette liaison est une première intégration à tester : ne l'utilise pas encore pour des documents importants ou confidentiels.
+
+
+## Deux espaces distincts : idées et jeux
+
+L'interface cloud est organisée en deux bibliothèques séparées :
+- **Espace Idées** : notes, images d'inspiration, captures et concepts de jeux ;
+- **Fichiers de jeux** : projets, archives ZIP, ressources et autres fichiers de jeux.
+
+Lors de l'ajout d'un fichier ou d'une note dans le cloud, choisis sa destination. Les éléments sont ensuite affichés dans le bon espace. Le champ `area` est ajouté à la table `motamii_items` ; pour un projet Supabase déjà créé, exécute la migration présente à la fin de `SUPABASE_SETUP.sql` dans le SQL Editor. Cette évolution ne supprime pas les éléments existants : ils sont classés par défaut dans **Fichiers de jeux** et peuvent ensuite être réorganisés.
+
+Les limites de taille et de stockage restent celles du projet Supabase et du navigateur pour le stockage local. Le cloud n'est pas illimité ; vérifie les quotas de ton offre avant d'y envoyer de gros jeux. Le lancement direct d'un jeu depuis Motamii n'est pas encore implémenté : cette version sert à stocker et télécharger les fichiers.
