@@ -1,0 +1,7 @@
+name = "motamii-storage"
+main = "src/index.js"
+compatibility_date = "2026-12-14"
+
+[[r2_buckets]]
+binding = "MOTAMII_BUCKET"
+bucket_name = "motamii-files"
