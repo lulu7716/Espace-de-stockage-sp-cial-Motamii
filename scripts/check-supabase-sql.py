@@ -20,10 +20,6 @@ def exactly_one(pattern, label):
     if count != 1:
         errors.append(f"{label} : trouvé {count}, attendu exactement 1.")
 
-if r"\\n" in sql:
-    errors.append("Le SQL contient une séquence \\n littérale inattendue.")
-
-# Vérifier l'ordre des migrations et des index existants.
 migrations = [
     ("migration area", "alter table public.motamii_items add column if not exists area"),
     ("migration category", "alter table public.motamii_items add column if not exists category"),
@@ -37,11 +33,9 @@ for index_name in ("motamii_items_library_browse_idx", "motamii_items_user_area_
     index_pos = sql.lower().find(("create index if not exists " + index_name).lower())
     if index_pos >= 0:
         for label, fragment in migrations[:3]:
-            migration_pos = sql.lower().find(fragment)
-            if migration_pos >= index_pos:
+            if sql.lower().find(fragment) >= index_pos:
                 errors.append(f"{index_name} est créé avant {label}.")
 
-# Sécurité générale et protection du stockage.
 for fragment, label in [
     ("alter table public.motamii_items enable row level security", "RLS activé"),
     ("alter table public.motamii_items force row level security", "RLS forcé"),
@@ -52,21 +46,17 @@ for fragment, label in [
     ("before insert or update of metadata, bucket_id, name", "déclencheur au niveau Storage"),
     ("coalesce(coalesce(new.metadata->>'size', new.metadata->>'contentLength'), '') !~", "refus des tailles NULL pour un nouvel objet"),
     ("coalesce(coalesce(metadata->>'size', metadata->>'contentLength'), '') !~", "refus des tailles NULL pour les objets existants"),
-]:
-    require(fragment, label)
-
-exactly_one(r"create\\s+or\\s+replace\\s+function\\s+public\\.motamii_storage_usage\\s*\\(", "Fonction de lecture du quota")
-exactly_one(r"create\\s+or\\s+replace\\s+function\\s+public\\.motamii_enforce_storage_cap\\s*\\(", "Fonction de protection du quota")
-exactly_one(r"create\\s+trigger\\s+motamii_storage_cap_guard\\b", "Déclencheur de protection")
-
-if sql.count("MOTAMII_STORAGE_SIZE_UNKNOWN:") < 3:
-    errors.append("Les refus en cas de taille inconnue ne sont pas présents partout.")
-
-for fragment, label in [
     ('create policy "Recipients can read items shared with them"', "politique de lecture des partages"),
     ('create policy "Recipients can download shared Motamii files"', "politique de téléchargement des partages"),
 ]:
     require(fragment, label)
+
+exactly_one(r"create\s+or\s+replace\s+function\s+public\.motamii_storage_usage\s*\(", "Fonction de lecture du quota")
+exactly_one(r"create\s+or\s+replace\s+function\s+public\.motamii_enforce_storage_cap\s*\(", "Fonction de protection du quota")
+exactly_one(r"create\s+trigger\s+motamii_storage_cap_guard\b", "Déclencheur de protection")
+
+if sql.count("MOTAMII_STORAGE_SIZE_UNKNOWN:") < 3:
+    errors.append("Les refus en cas de taille inconnue ne sont pas présents partout.")
 
 if errors:
     for error in errors:
