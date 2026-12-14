@@ -252,23 +252,324 @@ begin
   -- Sérialise les ajouts pour empêcher deux comptes de dépasser ensemble le plafond.
   perform pg_advisory_xact_lock(7340032, 1);
 
-  v_new_size := coalesce(
-    nullif(new.metadata->>'size', '')::bigint,
-    nullif(new.metadata->>'contentLength', '')::bigint,
-    0
-  );
+  v_new_size := case
+    when new.metadata->>'size' ~ '^[0-9]+
+  if tg_op = 'INSERT' then
+    select coalesce(sum(
+      case
+        when metadata->>'size' ~ '^[0-9]+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
 
-  select coalesce(sum(
-    coalesce(
-      nullif(metadata->>'size', '')::bigint,
-      nullif(metadata->>'contentLength', '')::bigint,
-      0
-    )
-  ), 0)::bigint
-  into v_used
-  from storage.objects
-  where bucket_id = 'motamii-files'
-    and (tg_op = 'INSERT' or id <> old.id);
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (metadata->>'size')::bigint
+        when metadata->>'contentLength' ~ '^[0-9]+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when metadata->>'size' ~ '^[0-9]+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (metadata->>'size')::bigint
+        when metadata->>'contentLength' ~ '^[0-9]+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (new.metadata->>'size')::bigint
+    when new.metadata->>'contentLength' ~ '^[0-9]+
+  if tg_op = 'INSERT' then
+    select coalesce(sum(
+      case
+        when metadata->>'size' ~ '^[0-9]+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (metadata->>'size')::bigint
+        when metadata->>'contentLength' ~ '^[0-9]+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when metadata->>'size' ~ '^[0-9]+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (metadata->>'size')::bigint
+        when metadata->>'contentLength' ~ '^[0-9]+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (new.metadata->>'contentLength')::bigint
+    else 0
+  end;
+
+  if tg_op = 'INSERT' then
+    select coalesce(sum(
+      case
+        when metadata->>'size' ~ '^[0-9]+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (metadata->>'size')::bigint
+        when metadata->>'contentLength' ~ '^[0-9]+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files';
+  else
+    select coalesce(sum(
+      case
+        when metadata->>'size' ~ '^[0-9]+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (metadata->>'size')::bigint
+        when metadata->>'contentLength' ~ '^[0-9]+
+  if v_used + v_new_size > v_limit then
+    raise exception using
+      errcode = 'P0001',
+      message = 'MOTAMII_STORAGE_LIMIT: Stockage Motamii plein. Supprime définitivement un fichier de la corbeille pour libérer de la place.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists motamii_storage_cap_guard on storage.objects;
+create trigger motamii_storage_cap_guard
+before insert or update of metadata, bucket_id, name
+on storage.objects
+for each row
+execute function public.motamii_enforce_storage_cap();
+ then (metadata->>'contentLength')::bigint
+        else 0
+      end
+    ), 0)::bigint
+    into v_used
+    from storage.objects
+    where bucket_id = 'motamii-files'
+      and id <> old.id;
+  end if;
 
   if v_used + v_new_size > v_limit then
     raise exception using
