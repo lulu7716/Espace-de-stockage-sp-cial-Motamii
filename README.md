@@ -10,7 +10,7 @@ Motamii propose deux espaces distincts : un stockage local IndexedDB sur l'appar
 
 **Guide de mise en route :** [GUIDE_CONFIGURATION_SUPABASE.md](./GUIDE_CONFIGURATION_SUPABASE.md) — création du projet, installation du SQL, réglages du compte et tests à deux comptes. À suivre avec un parent avant d'utiliser le cloud.
 
-**Stockage R2 facultatif :** [GUIDE_CONFIGURATION_CLOUDFLARE_R2.md](./GUIDE_CONFIGURATION_CLOUDFLARE_R2.md) — Cloudflare R2 privé pour les nouveaux fichiers, Supabase pour les comptes et les métadonnées. La couche applicative sait maintenant envoyer et lire des fichiers via le Worker lorsqu'une adresse HTTPS est enregistrée dans « Mon compte ». Le déploiement et les tests réels restent à faire.
+**Mode sans paiement :** Motamii utilise Supabase Free pour le cloud. Le stockage R2 est désactivé dans l'application, car les dépassements de quotas R2 peuvent être facturés. Ne configure pas R2 si tu ne veux absolument rien payer. La capacité cloud reste limitée aux quotas gratuits Supabase.
 
 ## Préparation du stockage cloud avec Supabase
 
@@ -31,17 +31,11 @@ Le fichier [SUPABASE_SETUP.sql](./SUPABASE_SETUP.sql) prépare :
 
 Le site dispose maintenant de la page de compte et de la couche cloud. Il faut toutefois configurer le projet, exécuter ce SQL et tester les opérations avant d’y déposer de vrais fichiers personnels.
 
-## Utiliser le Worker R2 (facultatif)
+## Stockage R2 : désactivé pour éviter toute facturation
 
-Après avoir créé et déployé le Worker avec un adulte, ouvre **Mon compte** et enregistre son adresse HTTPS dans le champ facultatif « Adresse du Worker Cloudflare ». Exécute d'abord la version à jour de `SUPABASE_SETUP.sql`, qui ajoute la colonne `storage_provider`.
+Le code du Worker R2 est conservé dans le dépôt comme piste technique, mais l'interface et la couche cloud verrouillent actuellement son utilisation (`R2_ENABLED = false`). L'application supprime aussi toute ancienne adresse Worker enregistrée sur l'appareil. Les nouveaux fichiers cloud utilisent donc Supabase Storage uniquement.
 
-- Sans adresse Worker, les nouveaux fichiers continuent d'utiliser Supabase Storage.
-- Avec l'adresse Worker configurée, les nouveaux fichiers sont envoyés vers R2 ; les anciennes lignes restent marquées `supabase` et leurs fichiers continuent d'être lus depuis Supabase.
-- Les fichiers de plus de 6 Mio sont envoyés en parties multipart séquentielles de 8 Mio.
-- Les aperçus et téléchargements R2 ordinaires utilisent des liens signés temporaires de 2 minutes et un flux direct depuis le Worker. Les sauvegardes ZIP utilisent encore des Blobs pour assembler les fichiers.
-- Les anciens fichiers Supabase ne sont pas déplacés automatiquement. Ne supprime pas l'ancien bucket pendant la migration.
-
-Le code n'a pas encore été testé sur un vrai compte Cloudflare/Supabase. Ne considère pas R2 comme opérationnel avant les essais avec deux comptes : accès privé, partage, révocation, corbeille, suppression définitive et restauration.
+R2 propose un quota mensuel gratuit, mais son usage au-delà de ce quota peut être facturé. Comme l'objectif est de ne rien payer, ne crée pas de bucket R2, ne déploie pas le Worker et n'ajoute pas de moyen de paiement pour cette fonctionnalité. Le guide R2 est conservé uniquement comme documentation technique.
 
 ## Sécurité
 
