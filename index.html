@@ -47,20 +47,12 @@ dialog{width:min(500px,calc(100% - 28px));border:1px solid #394765;border-radius
       <strong>Ajouter un fichier</strong>
       <label for="cloudFileArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudFileArea" class="filter" style="width:100%"><option value="games">Fichiers de jeux</option><option value="ideas">Espace Idées</option></select><label for="cloudFileCategory">Catégorie</label><select id="cloudFileCategory" class="filter"><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><label for="cloudFile" style="display:block;margin:10px 0 5px">Photo ou fichier</label>
       <input id="cloudFile" type="file" multiple required style="max-width:100%"><div id="cloudFileSummary" class="meta" style="margin-top:8px">Aucun fichier sélectionné.</div><div class="meta" style="margin-top:6px">Les fichiers sont envoyés un par un pour limiter la charge. Les fichiers de plus de 6 Mo utilisent un envoi par morceaux avec reprise si la connexion coupe. Pour éviter les envois qui risquent d'être facturés, Motamii bloque les fichiers cloud de plus de 50 Mio. Les fichiers plus gros peuvent rester dans ton stockage local si ton appareil le permet. Motamii ne possède pas encore d’antivirus : n’ajoute et n’ouvre que des fichiers provenant de personnes de confiance. Les aperçus sont réservés aux images classiques ; les autres formats doivent être téléchargés puis vérifiés avec la protection de ton appareil.</div><div id="cloudUploadProgress" class="meta" role="status" aria-live="polite" style="margin-top:8px"></div>
-      <label for="cloudFileFolderChoice" style="display:block;margin:10px 0 5px">Choisir un dossier existant</label>
-      <select id="cloudFileFolderChoice" class="filter" style="width:100%"><option value="Général">Général</option></select>
-      <label for="cloudFileFolder" style="display:block;margin:10px 0 5px">Dossier</label>
-      <input id="cloudFileFolder" maxlength="40" value="Général" style="width:100%" placeholder="Choisis ou écris un nom">
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="primary small" type="submit">Envoyer dans le cloud</button><button class="secondary small" id="cloudUploadStop" type="button" disabled>Arrêter après le fichier en cours</button></div>
     </form>
     <form id="cloudNoteForm" class="stat" style="padding:14px">
       <strong>Ajouter une note</strong>
       <label for="cloudNoteArea" style="display:block;margin:10px 0 5px">Destination</label><select id="cloudNoteArea" class="filter" style="width:100%"><option value="ideas">Espace Idées</option><option value="games">Fichiers de jeux</option></select><label for="cloudNoteCategory">Catégorie</label><select id="cloudNoteCategory" class="filter"><option value="game">Jeu complet</option><option value="scratch">Projet Scratch</option><option value="image">Images</option><option value="audio">Sons</option><option value="video">Vidéos</option><option value="texture">Textures</option><option value="document">Documents</option><option value="archive">Archives ZIP</option><option value="other">Autres</option></select><label for="cloudNoteName" style="display:block;margin:10px 0 5px">Titre</label>
       <input id="cloudNoteName" maxlength="180" required placeholder="Titre de la note" style="width:100%">
-      <label for="cloudNoteFolderChoice" style="display:block;margin:10px 0 5px">Choisir un dossier existant</label>
-      <select id="cloudNoteFolderChoice" class="filter" style="width:100%"><option value="Général">Général</option></select>
-      <label for="cloudNoteFolder" style="display:block;margin:10px 0 5px">Dossier</label>
-      <input id="cloudNoteFolder" maxlength="40" value="Général" style="width:100%" placeholder="Choisis ou écris un nom">
       <label for="cloudNoteText" style="display:block;margin:10px 0 5px">Contenu</label>
       <textarea id="cloudNoteText" maxlength="5000" required rows="3" style="width:100%"></textarea>
       <button class="primary small" type="submit" style="margin-top:12px">Enregistrer la note</button>
@@ -191,6 +183,23 @@ function categoryLabel(value) {
   const labels={game:"Jeu complet",scratch:"Projet Scratch",image:"Images",audio:"Sons",video:"Vidéos",texture:"Textures",document:"Documents",archive:"Archives ZIP",other:"Autres"};
   return labels[value]||"Autres";
 }
+function openMoveItemDialog(item){
+  const dialog=document.createElement("dialog");dialog.className="modal";dialog.style.maxWidth="min(420px, calc(100vw - 32px))";
+  const title=document.createElement("h3");title.textContent="Mettre dans un dossier";
+  const info=document.createElement("p");info.className="meta";info.textContent="Choisis où ranger « "+(item.name||"cet élément")+" ».";
+  const select=document.createElement("select");select.className="filter";select.style.width="100%";
+  const general=document.createElement("option");general.value="ideas|Général";general.textContent="Général · Idées";select.append(general);
+  const gamesGeneral=document.createElement("option");gamesGeneral.value="games|Général";gamesGeneral.textContent="Général · Jeux";select.append(gamesGeneral);
+  allCloudFolders.forEach(folder=>{const option=document.createElement("option");option.value=folder.area+"|"+folder.name;option.textContent="📁 "+folder.name+" · "+(folder.area==="ideas"?"Idées":"Jeux");select.append(option);});
+  select.value=(item.area||"ideas")+"|"+(item.folder||"Général");
+  if(![...select.options].some(o=>o.value===select.value))select.value="ideas|Général";
+  const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap";
+  const cancel=document.createElement("button");cancel.type="button";cancel.className="secondary";cancel.textContent="Annuler";
+  const move=document.createElement("button");move.type="button";move.className="primary small";move.textContent="Déplacer";
+  cancel.addEventListener("click",()=>dialog.close());
+  move.addEventListener("click",async()=>{const [area,...parts]=select.value.split("|");const folder=parts.join("|");move.disabled=true;try{await updateCloudItem(item.id,{area,folder});dialog.close();say("Élément déplacé dans « "+folder+" ».");await refresh();}catch(error){say("Déplacement impossible : "+error.message);move.disabled=false;}});
+  actions.append(cancel,move);dialog.append(title,info,select,actions);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
+}
 function cardFor(item, options={}) {
   const card=document.createElement("article"); card.className="stat"; card.style.padding="14px";
   const title=document.createElement("strong"); title.textContent=item.name || "Sans titre"; card.append(title);
@@ -213,6 +222,7 @@ function cardFor(item, options={}) {
       try{await shareCloudItem(item.id,code);say("Partage privé activé pour cet élément.");await refresh();}
       catch(e){say("Partage impossible : "+e.message);}
     }));
+    actions.append(makeButton("⋯",()=>openMoveItemDialog(item)));
     actions.append(makeButton("Modifier",async()=>{
       const name=prompt("Nouveau nom :",item.name||"");if(name===null||!name.trim())return;
       const folder=prompt("Dossier :",item.folder||"Général");if(folder===null)return;
@@ -264,29 +274,8 @@ function openFolderDeleteDialog(folder){
   dialog.showModal();
 }
 let openedCloudFolder=null;
-function updateFolderSuggestions(){
-  const fileChoice=$("cloudFileFolderChoice"),noteChoice=$("cloudNoteFolderChoice");
-  if(!fileChoice||!noteChoice)return;
-  const fill=(select,area,input)=>{
-    const previous=input.value;
-    select.replaceChildren();
-    const general=document.createElement("option");general.value="Général";general.textContent="Général";select.append(general);
-    allCloudFolders.filter(folder=>folder.area===area).forEach(folder=>{
-      const option=document.createElement("option");option.value=folder.name;option.textContent="📁 "+folder.name;select.append(option);
-    });
-    const match=[...select.options].find(option=>option.value.toLocaleLowerCase("fr")===previous.toLocaleLowerCase("fr"));
-    select.value=match?match.value:"Général";
-  };
-  fill(fileChoice,$("cloudFileArea").value,$("cloudFileFolder"));
-  fill(noteChoice,$("cloudNoteArea").value,$("cloudNoteFolder"));
-}
-$("cloudFileArea").addEventListener("change",updateFolderSuggestions);
-$("cloudNoteArea").addEventListener("change",updateFolderSuggestions);
-$("cloudFileFolderChoice").addEventListener("change",()=>{$("cloudFileFolder").value=$("cloudFileFolderChoice").value;});
-$("cloudNoteFolderChoice").addEventListener("change",()=>{$("cloudNoteFolder").value=$("cloudNoteFolderChoice").value;});
 function renderCloudFolders(){
   const list=$("cloudFolderList");list.replaceChildren();
-  updateFolderSuggestions();
   if(!allCloudFolders.length){const empty=document.createElement("span");empty.className="meta";empty.textContent="Aucun dossier créé pour le moment.";list.append(empty);return;}
   allCloudFolders.forEach(folder=>{
     let holdTimer=null,suppressSelect=false;
@@ -581,7 +570,7 @@ $("cloudFileForm").addEventListener("submit",async e=>{
   }
   stopCloudUploadRequested=false;
   stopButton.disabled=false;
-  const area=$("cloudFileArea").value,folder=$("cloudFileFolder").value.trim()||"Général";
+  const area=$("cloudFileArea").value,folder="Général";
   button.disabled=true;
   let completed=0,failed=[],failedFiles=[];
   try {
@@ -628,7 +617,7 @@ $("cloudFileForm").addEventListener("submit",async e=>{
 });
 $("cloudNoteForm").addEventListener("submit",async e=>{
   e.preventDefault();const button=e.submitter;button.disabled=true;say("Enregistrement de la note…");
-  try{await addCloudNote({name:$("cloudNoteName").value.trim(),folder:$("cloudNoteFolder").value.trim()||"Général",text:$("cloudNoteText").value,area:$("cloudNoteArea").value,category:$("cloudNoteCategory").value});$("cloudNoteForm").reset();$("cloudNoteFolder").value="Général";await refresh();}
+  try{await addCloudNote({name:$("cloudNoteName").value.trim(),folder:"Général",text:$("cloudNoteText").value,area:$("cloudNoteArea").value,category:$("cloudNoteCategory").value});$("cloudNoteForm").reset();await refresh();}
   catch(err){say("Enregistrement impossible : "+err.message);}
   finally{button.disabled=false;}
 });
