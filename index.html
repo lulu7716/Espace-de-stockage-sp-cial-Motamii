@@ -174,12 +174,16 @@ async function showCloudPreview(item) {
     say("Aperçu prêt.");
   } catch(error) { say("Aperçu impossible : "+error.message); }
 }
+function categoryLabel(value) {
+  const labels={game:"Jeu complet",scratch:"Projet Scratch",image:"Images",audio:"Sons",video:"Vidéos",texture:"Textures",document:"Documents",archive:"Archives ZIP",other:"Autres"};
+  return labels[value]||"Autres";
+}
 function cardFor(item) {
   const card=document.createElement("article"); card.className="stat"; card.style.padding="14px";
   const title=document.createElement("strong"); title.textContent=item.name || "Sans titre"; card.append(title);
   const meta=document.createElement("p"); meta.style.color="var(--muted)"; meta.style.fontSize="12px";
   const date=item.created_at?new Date(item.created_at).toLocaleDateString("fr-FR"):"";
-  meta.textContent=(item.category||"Autres")+" · "+(item.folder||"Général")+" · "+(item.kind==="file"?"Fichier · "+formatBytes(item.size_bytes||0):"Note")+(date?" · "+date:""); card.append(meta);
+  meta.textContent=categoryLabel(item.category)+" · "+(item.folder||"Général")+" · "+(item.kind==="file"?"Fichier · "+formatBytes(item.size_bytes||0):"Note")+(date?" · "+date:""); card.append(meta);
   if(item.kind==="note"){const body=document.createElement("p");body.style.whiteSpace="pre-wrap";body.textContent=item.note_content||"";card.append(body);}
   const actions=document.createElement("div"); actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px";
   if(item.kind==="file") {
