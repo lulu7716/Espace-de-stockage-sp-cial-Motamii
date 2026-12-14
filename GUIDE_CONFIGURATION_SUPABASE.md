@@ -1,0 +1,82 @@
+# Guide de configuration de Motamii (Supabase)
+
+> Fais cette configuration avec un parent ou un adulte de confiance. Ne partage jamais un mot de passe, un code de récupération ou une clé secrète dans une conversation.
+
+## Avant de commencer
+
+- Le dépôt Motamii contient le site, mais le stockage cloud n'est pas encore activé.
+- Il faut un projet Supabase et deux comptes distincts si deux personnes veulent échanger des éléments.
+- Le stockage gratuit a des limites : il n'est ni illimité ni garanti gratuit pour toujours.
+- N'utilise pas encore de vrais documents importants : les tests de sécurité doivent d'abord réussir.
+
+## 1. Créer le projet Supabase
+
+1. Avec ton parent, ouvrez le tableau de bord Supabase : https://supabase.com/dashboard
+2. Connectez-vous ou créez le compte du responsable adulte.
+3. Choisissez **New project** et donnez-lui un nom, par exemple `motamii`.
+4. Choisissez une région proche de vous et définissez un mot de passe de base de données solide. Gardez-le dans un gestionnaire de mots de passe : il ne sert pas dans Motamii et ne doit pas être collé dans le site.
+5. Attendez que le projet soit prêt.
+
+## 2. Installer la base de données et les règles privées
+
+1. Ouvrez le projet Supabase, puis **SQL Editor**.
+2. Dans GitHub, ouvrez le fichier `SUPABASE_SETUP.sql` du dépôt Motamii.
+3. Copiez le fichier entier, du premier commentaire jusqu'à la dernière ligne.
+4. Dans SQL Editor, créez une nouvelle requête, collez le script et cliquez sur **Run**.
+5. Vérifiez que Supabase indique que la requête s'est terminée sans erreur.
+
+Ce script prépare les deux espaces, les profils et codes Motamii, les règles RLS, les partages et le bucket privé `motamii-files`. Si une erreur apparaît, arrêtez-vous et faites-la vérifier par votre adulte avant de continuer. Ne désactivez pas RLS pour contourner une erreur.
+
+## 3. Régler l'authentification
+
+Dans le projet Supabase, ouvrez les réglages **Authentication** :
+
+1. Gardez la confirmation d'adresse e-mail activée.
+2. Dans les réglages URL, ajoutez l'adresse exacte de la page `compte.html` aux URL de redirection autorisées.
+3. Si le site n'est pas encore publié, ne devinez pas l'adresse finale : attendez de connaître son URL réelle. Une fois publiée, utilisez l'adresse complète de la page de compte sur ce site.
+4. Pour limiter les inscriptions, créez d'abord les deux comptes autorisés avec l'adulte, puis désactivez les nouvelles inscriptions publiques si le réglage de votre projet le permet. Les comptes existants doivent toujours pouvoir se connecter.
+
+## 4. Récupérer uniquement les deux informations publiques
+
+Dans les paramètres du projet, ouvrez la section **API** ou **API Keys** (le nom peut varier selon la version du tableau de bord) et repérez :
+
+- **Project URL** : l'adresse HTTPS du projet Supabase.
+- **Publishable key** (ou ancienne clé publique **anon**) : la clé destinée à être utilisée dans une application cliente.
+
+N'utilisez jamais la clé `service_role`, une clé `sb_secret_`, le mot de passe de la base de données ou un jeton d'accès. Ces secrets ne doivent jamais être placés dans le site ou dans GitHub.
+
+## 5. Connecter Motamii sur chaque appareil
+
+1. Ouvrez la page `compte.html` de Motamii.
+2. Ouvrez **Configuration Supabase**.
+3. Avec l'adulte, saisissez la Project URL et la clé publique publishable/anon.
+4. Enregistrez la configuration sur cet appareil.
+5. Créez le compte autorisé, puis confirmez l'adresse e-mail si Supabase le demande.
+6. Connectez-vous et ouvrez ensuite `index.html`.
+7. Répétez la configuration sur l'appareil de l'autre personne : les informations de configuration doivent être enregistrées sur chaque appareil.
+
+La configuration publique est enregistrée dans le stockage local du navigateur. Ne l'envoie pas à quelqu'un d'autre : chaque personne doit configurer son propre appareil. Les mots de passe ne doivent pas être partagés.
+
+## 6. Tester le partage avant d'utiliser de vrais fichiers
+
+Avec deux comptes de test autorisés :
+
+1. Connectez le compte A et le compte B sur deux profils de navigateur ou appareils distincts.
+2. Dans le compte B, ouvrez **Partages privés** et copiez son code Motamii.
+3. Dans le compte A, ajoutez une note de test sans information personnelle et partagez-la avec le code du compte B.
+4. Vérifiez que la note apparaît dans les éléments reçus du compte B, mais que B ne peut pas modifier ou supprimer l'original.
+5. Refaites le test avec un petit fichier sans importance et vérifiez que B peut le télécharger.
+6. Depuis A, utilisez **Retirer l'accès**. Vérifiez que le contenu partagé n'est plus accessible depuis B.
+7. Vérifiez que chaque compte ne voit pas les éléments privés non partagés de l'autre.
+
+Si un test échoue, arrêtez l'utilisation du cloud et demandez une vérification technique. Ne stockez pas de données sensibles avant validation.
+
+## 7. À retenir
+
+- Les éléments enregistrés dans le stockage local du navigateur ne sont pas automatiquement transférés dans le cloud.
+- Chaque compte a sa propre bibliothèque. Un élément n'est partagé que si son propriétaire le choisit.
+- Un code Motamii doit être communiqué uniquement à la personne à qui tu souhaites partager un élément.
+- Le propriétaire peut retirer un partage.
+- Le bucket doit rester privé et les politiques RLS doivent rester actives.
+- Le stockage cloud a des quotas et des limites de taille ; il n'est pas illimité.
+- La création et la configuration du projet Supabase ne publient pas le site Motamii. La publication sur GitHub Pages est une étape séparée qui nécessite une autorisation explicite.
