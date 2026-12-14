@@ -6,7 +6,7 @@
 
 - Le dépôt Motamii contient le site, mais le stockage cloud n'est pas encore activé.
 - Il faut un projet Supabase et deux comptes distincts si deux personnes veulent échanger des éléments.
-- Le stockage gratuit a des limites : il n'est ni illimité ni garanti gratuit pour toujours.
+- Le stockage gratuit a des limites : il n'est ni illimité ni garanti gratuit pour toujours. Motamii bloque volontairement les fichiers cloud de plus de 50 Mio pour éviter les envois qui dépasseraient la limite par fichier prévue pour le forfait gratuit.
 - N'utilise pas encore de vrais documents importants : les tests de sécurité doivent d'abord réussir.
 
 ## 1. Créer le projet Supabase
@@ -71,7 +71,11 @@ Avec deux comptes de test autorisés :
 
 Si un test échoue, arrêtez l'utilisation du cloud et demandez une vérification technique. Ne stockez pas de données sensibles avant validation.
 
-## 7. À retenir
+## 7. Limite de taille appliquée par Motamii
+
+Pour rester dans une configuration sans paiement, l'interface bloque tout fichier cloud de plus de 50 Mio avant de lancer l'envoi. Le fichier reste sur ton appareil : tu peux le conserver en stockage local si le navigateur dispose d'assez de place. Cette limite est une protection de l'application ; vérifie toujours les quotas et conditions affichés par Supabase, qui peuvent évoluer.
+
+## 8. À retenir
 
 - Les éléments enregistrés dans le stockage local du navigateur ne sont pas automatiquement transférés dans le cloud.
 - Chaque compte a sa propre bibliothèque. Un élément n'est partagé que si son propriétaire le choisit.
