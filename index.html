@@ -396,7 +396,7 @@ $("cloudFileForm").addEventListener("submit",async e=>{
   stopButton.disabled=false;
   const area=$("cloudFileArea").value,folder=$("cloudFileFolder").value.trim()||"Général";
   const largeForFree=files.filter(file=>file.size>50*1024*1024);
-  if(largeForFree.length && !confirm(largeForFree.length+" fichier(s) dépassent 50 Mo. La limite par fichier du forfait gratuit Supabase est généralement de 50 Mo ; ton projet peut avoir une limite différente selon son offre et ses réglages. Continuer quand même ?"))return;
+  if(largeForFree.length && !confirm(largeForFree.length+" fichier(s) dépassent 50 Mo. La limite par fichier du forfait gratuit Supabase est généralement de 50 Mo ; ton projet peut avoir une limite différente selon son offre et ses réglages. Continuer quand même ?")){stopButton.disabled=true;return;}
   button.disabled=true;
   let completed=0,failed=[],failedFiles=[];
   try {
