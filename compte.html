@@ -14,7 +14,7 @@
 <main class="card">
   <div class="brand">M<span>otamii</span></div>
   <h1>Ton espace personnel</h1>
-  <p>Connecte-toi à ton compte ou prépare sa création. La connexion nécessite un projet Supabase configuré.</p>
+  <p>Connecte-toi à ton compte Motamii. Tous les membres utilisent le même service, avec des bibliothèques privées.</p>
   <div class="tabs">
     <button id="loginTab" type="button" aria-pressed="true">Se connecter</button>
     <button id="signupTab" type="button" aria-pressed="false">Créer un compte</button>
@@ -30,68 +30,34 @@
   <div id="status" class="status" role="status" aria-live="polite">Supabase n'est pas encore configuré. Ouvre « Configuration » plus bas.</div>
   <button class="secondary" id="logoutBtn" type="button" hidden style="width:100%;margin-top:10px">Se déconnecter de cet appareil</button>
   <div class="settings">
-    <details>
-      <summary>Configuration Supabase</summary>
-      <p>À remplir avec un parent depuis les paramètres de ton projet Supabase. L'URL et la clé publishable/anon sont des informations publiques prévues pour l'application cliente. Ne colle jamais de clé service_role ni de mot de passe ici.</p>
-      <label for="projectUrl">URL du projet</label>
-      <input id="projectUrl" type="url" placeholder="https://xxxx.supabase.co" autocomplete="url">
-      <label for="publicKey">Clé publique publishable / anon</label>
-      <input id="publicKey" type="password" placeholder="sb_publishable_… ou clé anon" autocomplete="off">
-      <button class="secondary" id="saveConfig" type="button" style="width:100%;margin-top:12px">Enregistrer la configuration sur cet appareil</button>
-    </details>
+    <p>Motamii utilise un unique projet Supabase commun, configuré par son propriétaire. Tu n'as pas à créer de projet ni à saisir de clé sur ton appareil.</p>
   </div>
   <div class="warning">La création de compte peut nécessiter une confirmation par e-mail. Configure Supabase avec un parent. Les fichiers cloud sont protégés par RLS et le bucket privé ; le stockage local reste distinct.</div>
   <div class="links"><a href="./index.html">← Retour à Motamii</a><a href="./README.md">Guide du projet</a></div>
 </main>
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, ALLOW_SIGN_UP } from "./supabase-config.js";
 const $=id=>document.getElementById(id);
 let mode="login",client=null;
-const cfgKey="motamii-supabase-public-config";
 function message(text){$("status").textContent=text}
-function config(){try{return JSON.parse(localStorage.getItem(cfgKey)||"{}")}catch{return {}}}
-function isSafeConfig(url,key){ try { const u=new URL(url); if(u.protocol!=='https:' || !u.hostname.endsWith('.supabase.co') || u.username || u.password || u.port) return false; } catch { return false; } if(!key || key.startsWith('sb_secret_')) return false; try { const p=key.split('.')[1]; if(p){ const v=JSON.parse(atob(p.replace(/-/g,'+').replace(/_/g,'/'))); if(v.role==='service_role') return false; } } catch {} return true; }
-function connect(){
- const c=config();
- if(!c.url||!c.key){client=null;message("Supabase non configuré. Ouvre Configuration plus bas.");return false}
- if(!isSafeConfig(c.url,c.key)){client=null;message("Configuration refusée : URL ou clé publique invalide. Ne jamais utiliser une clé secrète ou service_role.");return false}
- try{client=createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});message("Configuration chargée. Tu peux te connecter.");return true}
- catch(e){client=null;message("Configuration invalide : vérifie l'URL et la clé publique.");return false}
+function safeConfig(){
+  try{const u=new URL(SUPABASE_URL);if(u.protocol!=="https:"||!u.hostname.endsWith(".supabase.co")||u.username||u.password||u.port)return false;}catch{return false;}
+  const key=SUPABASE_PUBLISHABLE_KEY||"";
+  if(!key||key.startsWith("sb_secret_"))return false;
+  if(key.startsWith("sb_publishable_"))return true;
+  try{const part=key.split(".")[1];if(!part)return false;const payload=JSON.parse(atob(part.replace(/-/g,"+").replace(/_/g,"/")));return payload.role==="anon";}catch{return false;}
 }
-function setMode(next){mode=next;$("loginTab").setAttribute("aria-pressed",String(mode==="login"));$("signupTab").setAttribute("aria-pressed",String(mode==="signup"));$("submitBtn").textContent=mode==="login"?"Se connecter":"Créer mon compte";$("password").autocomplete=mode==="login"?"current-password":"new-password";message(mode==="login"?"Connexion à ton compte Motamii.":"Création de compte : une confirmation par e-mail peut être demandée.")}
-$("loginTab").onclick=()=>setMode("login");
-$("signupTab").onclick=()=>setMode("signup");
-$("saveConfig").onclick=()=>{
- const url=$("projectUrl").value.trim(),key=$("publicKey").value.trim();
- if(!isSafeConfig(url,key)){message("Configuration refusée : utilise une URL Supabase et une clé publique publishable/anon.");return}
- localStorage.setItem(cfgKey,JSON.stringify({url,key}));
- $("publicKey").value="";
- connect();
-};
-$("authForm").onsubmit=async e=>{
- e.preventDefault();
- if(!client&&!connect())return;
- const email=$("email").value.trim(),password=$("password").value;
- $("submitBtn").disabled=true;
- try{
-  if(mode==="login"){
-   const {error}=await client.auth.signInWithPassword({email,password});
-   if(error)throw error;
-   message("Connexion réussie. Espace cloud accessible depuis Motamii.");$("logoutBtn").hidden=false;
-  }else{
-   if(password.length<8)throw new Error("Choisis un mot de passe d'au moins 8 caractères.");
-   const {data,error}=await client.auth.signUp({email,password});
-   if(error)throw error;
-   message(data.session?"Compte créé et connecté. Tu peux ouvrir ton espace cloud.":"Demande de création envoyée. Vérifie ta boîte e-mail pour confirmer le compte.");
-   if(data.session)$("logoutBtn").hidden=false;
-  }
- }catch(err){message(err.message||"Une erreur est survenue. Vérifie la configuration et réessaie.")}
- finally{$("submitBtn").disabled=false;$("password").value=""}
-};
-const c=config();if(c.url)$("projectUrl").value=c.url;localStorage.removeItem("motamii-cloudflare-worker-url");connect();
-$("resetBtn").onclick=async()=>{if(!client&&!connect())return;const email=$("email").value.trim();if(!email){message("Saisis ton adresse e-mail avant de demander un lien.");$("email").focus();return;}$("resetBtn").disabled=true;try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:new URL("./compte.html",location.href).href});if(error)throw error;message("Si cette adresse possède un compte, un e-mail de réinitialisation va être envoyé.");}catch{message("Demande impossible. Vérifie les réglages Supabase et réessaie.");}finally{$("resetBtn").disabled=false;}};
+if(safeConfig()){client=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});message("Service Motamii prêt. Tu peux te connecter ou créer ton compte.");}
+else message("Le service commun Motamii n’est pas encore configuré par son propriétaire. Réessaie plus tard.");
+if(!ALLOW_SIGN_UP)$("signupTab").hidden=true;
+function setMode(next){if(next==="signup"&&!ALLOW_SIGN_UP)return;mode=next;$("loginTab").setAttribute("aria-pressed",String(mode==="login"));$("signupTab").setAttribute("aria-pressed",String(mode==="signup"));$("submitBtn").textContent=mode==="login"?"Se connecter":"Créer mon compte";$("password").autocomplete=mode==="login"?"current-password":"new-password";message(mode==="login"?"Connexion à ton compte Motamii.":"Création de ton compte Motamii sur le service commun.");}
+$("loginTab").onclick=()=>setMode("login");$("signupTab").onclick=()=>setMode("signup");
+$("authForm").onsubmit=async e=>{e.preventDefault();if(!client){message("Le service Motamii n’est pas encore configuré. Contacte son propriétaire.");return;}const email=$("email").value.trim(),password=$("password").value;$("submitBtn").disabled=true;try{if(mode==="login"){const {error}=await client.auth.signInWithPassword({email,password});if(error)throw error;message("Connexion réussie. Tu peux retourner à ta bibliothèque Motamii.");$("logoutBtn").hidden=false;}else{if(!ALLOW_SIGN_UP)throw new Error("Les inscriptions sont momentanément fermées.");if(password.length<8)throw new Error("Choisis un mot de passe de huit caractères minimum.");const {data,error}=await client.auth.signUp({email,password});if(error)throw error;message(data.session?"Compte Motamii créé et connecté.":"Demande envoyée. Vérifie ta boîte e-mail pour confirmer ton compte.");if(data.session)$("logoutBtn").hidden=false;}}catch(err){message(err.message||"Une erreur est survenue. Vérifie ton adresse et réessaie.");}finally{$("submitBtn").disabled=false;$("password").value="";}};
+$("resetBtn").onclick=async()=>{if(!client){message("Le service Motamii n’est pas encore configuré.");return;}const email=$("email").value.trim();if(!email){message("Saisis ton adresse e-mail avant de demander un lien.");$("email").focus();return;}$("resetBtn").disabled=true;try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:new URL("./compte.html",location.href).href});if(error)throw error;message("Si cette adresse possède un compte, un e-mail de réinitialisation va être envoyé.");}catch{message("Demande impossible. Vérifie les réglages du service et réessaie.");}finally{$("resetBtn").disabled=false;}};
 $("logoutBtn").onclick=async()=>{if(!client)return;$("logoutBtn").disabled=true;try{const {error}=await client.auth.signOut();if(error)throw error;message("Déconnexion effectuée sur cet appareil.");$("logoutBtn").hidden=true;}catch{message("Déconnexion impossible pour le moment.");}finally{$("logoutBtn").disabled=false;}};
-if(client){refreshSession();client.auth.onAuthStateChange((_event,session)=>{if(session&&session.user){message("Connecté : "+session.user.email);$("logoutBtn").hidden=false;}else{$("logoutBtn").hidden=true;}});}
+if(client){const {data:{session}}=await client.auth.getSession();if(session?.user){message("Connecté : "+session.user.email);$("logoutBtn").hidden=false;}client.auth.onAuthStateChange((_event,session)=>{if(session?.user){message("Connecté : "+session.user.email);$("logoutBtn").hidden=false;}else $("logoutBtn").hidden=true;});}
+localStorage.removeItem("motamii-cloudflare-worker-url");
 </script>
 </body>
 </html>
