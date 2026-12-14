@@ -38,3 +38,16 @@ Deux fichiers de base sont disponibles :
 L'inscription est volontairement désactivée (`ALLOW_SIGN_UP = false`). Le module n'est pas encore relié à l'interface ni aux opérations de fichiers. Pour l'activer, il faudra créer un projet Supabase, copier le modèle en `supabase-config.js`, renseigner uniquement l'URL et la clé publique, puis vérifier les réglages d'authentification et les politiques de sécurité. Le fichier personnel `supabase-config.js` ne doit pas être publié dans GitHub.
 
 N'utilise jamais de clé `service_role` dans le navigateur. Ne partage aucun mot de passe ou secret dans une conversation.
+
+
+## Page de compte
+
+La page `compte.html` fournit une interface de connexion et de création de compte Supabase. Le lien **Mon compte** est présent dans l'en-tête de `index.html`.
+
+La page demande l'URL Supabase et la clé publique publishable/anon, puis les conserve dans le stockage local du navigateur. Le mot de passe n'est pas enregistré par cette page. La création de compte peut être soumise à la confirmation d'adresse e-mail selon les réglages Supabase.
+
+**Limite actuelle :** l'authentification est une première brique indépendante. Elle n'a pas encore été reliée à l'affichage ni aux opérations de fichiers dans `index.html`. Les fichiers restent stockés localement sur l'appareil. Ne considère pas encore Motamii comme un coffre-fort cloud.
+
+## Hébergement gratuit
+
+Le site statique peut être publié gratuitement avec GitHub Pages si cette option est activée pour le dépôt. Supabase propose également une offre gratuite avec des quotas et conditions susceptibles d'évoluer. L'hébergement gratuit ne signifie pas stockage illimité : il faudra surveiller les limites de stockage et de trafic.
