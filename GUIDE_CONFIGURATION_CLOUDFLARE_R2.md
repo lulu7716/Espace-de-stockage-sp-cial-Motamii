@@ -28,7 +28,7 @@ Configurer les variables/secrets du Worker :
 - `SUPABASE_ANON_KEY` : clé publique publishable/anon Supabase. Jamais de clé service_role.
 - `ALLOWED_ORIGIN` : origine exacte du site Motamii après déploiement, par exemple `https://motamii.pages.dev`.
 
-Le Worker doit être accessible en HTTPS. Ne colle pas de jeton ou de clé dans GitHub.
+Le Worker doit être accessible sur une adresse HTTPS `*.workers.dev`. Après le déploiement, copie cette adresse dans **Mon compte → Adresse du Worker Cloudflare** sur chaque appareil utilisé. L’application refuse les autres domaines afin de ne pas transmettre ton jeton de connexion à un serveur non vérifié. Ne colle pas de jeton ou de clé dans GitHub.
 
 Avant d'activer le Worker, exécuter la version à jour de `SUPABASE_SETUP.sql`. Elle ajoute `storage_provider` avec la valeur par défaut `supabase` : les fichiers existants restent donc identifiés comme anciens fichiers Supabase. Les nouveaux fichiers R2 seront marqués `r2` par l'application après son raccordement.
 
@@ -48,4 +48,4 @@ Conserve le projet Supabase, ses tables, les politiques RLS et les fonctions de 
 
 ## État actuel
 
-Le Worker et sa configuration sont présents dans le dépôt, avec des routes multipart et une vérification d'accès via Supabase. Le raccordement complet de l'interface Motamii, le déploiement Cloudflare, les secrets et les tests réels restent à faire. Ne considère pas le stockage R2 comme actif tant que ces étapes ne sont pas terminées.
+Le Worker et sa configuration sont présents dans le dépôt, avec des routes multipart et une vérification d'accès via Supabase. Le raccordement de l’interface aux routes du Worker est présent : les nouveaux fichiers utilisent R2 lorsque l’adresse du Worker est enregistrée, et les anciens fichiers marqués `supabase` restent lus depuis Supabase. Le déploiement Cloudflare, les secrets, l’exécution du SQL à jour et les tests réels restent à faire. Ne considère pas le stockage R2 comme actif tant que ces étapes ne sont pas terminées.
