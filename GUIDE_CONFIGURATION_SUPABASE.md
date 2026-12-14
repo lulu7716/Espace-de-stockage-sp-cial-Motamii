@@ -36,26 +36,31 @@ Dans le projet Supabase, ouvrez les réglages **Authentication** :
 3. Si le site n'est pas encore publié, ne devinez pas l'adresse finale : attendez de connaître son URL réelle. Une fois publiée, utilisez l'adresse complète de la page de compte sur ce site.
 4. Pour limiter les inscriptions, créez d'abord les deux comptes autorisés avec l'adulte, puis désactivez les nouvelles inscriptions publiques si le réglage de votre projet le permet. Les comptes existants doivent toujours pouvoir se connecter.
 
-## 4. Récupérer uniquement les deux informations publiques
+## 4. Configurer une seule fois le projet commun
 
-Dans les paramètres du projet, ouvrez la section **API** ou **API Keys** (le nom peut varier selon la version du tableau de bord) et repérez :
+Le projet Supabase est créé et administré par le propriétaire de Motamii. Les utilisateurs de Motamii ne créent pas de projet Supabase et ne saisissent aucune clé sur leur appareil.
 
-- **Project URL** : l'adresse HTTPS du projet Supabase.
-- **Publishable key** (ou ancienne clé publique **anon**) : la clé destinée à être utilisée dans une application cliente.
+Dans le projet Supabase, ouvrez **Project Settings > API Keys** (le nom peut varier), puis repérez uniquement :
 
-N'utilisez jamais la clé `service_role`, une clé `sb_secret_`, le mot de passe de la base de données ou un jeton d'accès. Ces secrets ne doivent jamais être placés dans le site ou dans GitHub.
+- **Project URL** : l'adresse HTTPS du projet.
+- **Publishable key** (ou ancienne clé publique **anon**) : la clé destinée à l'application dans le navigateur.
 
-## 5. Connecter Motamii sur chaque appareil
+Dans le dépôt GitHub, le propriétaire renseigne ces deux valeurs une seule fois dans `supabase-config.js` :
 
-1. Ouvrez la page `compte.html` de Motamii.
-2. Ouvrez **Configuration Supabase**.
-3. Avec l'adulte, saisissez la Project URL et la clé publique publishable/anon.
-4. Enregistrez la configuration sur cet appareil.
-5. Créez le compte autorisé, puis confirmez l'adresse e-mail si Supabase le demande.
-6. Connectez-vous et ouvrez ensuite `index.html`.
-7. Répétez la configuration sur l'appareil de l'autre personne : les informations de configuration doivent être enregistrées sur chaque appareil.
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
 
-La configuration publique est enregistrée dans le stockage local du navigateur. Ne l'envoie pas à quelqu'un d'autre : chaque personne doit configurer son propre appareil. Les mots de passe ne doivent pas être partagés.
+Le fichier est livré avec le site : tous les appareils utilisent donc le même projet. Ces valeurs sont publiques par conception et doivent toujours être protégées par les règles RLS.
+
+**Ne placez jamais** une clé `service_role`, une clé `sb_secret_`, un mot de passe de base de données ou un jeton d'accès dans ce fichier, dans le navigateur ou dans GitHub. Une clé publishable n'est pas un mot de passe ; elle ne remplace jamais RLS.
+
+## 5. Comptes Motamii et appareils
+
+- Chaque personne peut créer son propre **compte Motamii** depuis la page de connexion. Ce compte est créé dans le projet Supabase commun, pas dans un nouveau projet.
+- Chaque compte dispose d'une bibliothèque privée grâce à son identifiant utilisateur et aux règles RLS.
+- Les utilisateurs n'ont pas à configurer Supabase sur leurs appareils : le site charge automatiquement la configuration commune.
+- Le propriétaire peut fermer les inscriptions en réglant `ALLOW_SIGN_UP = false` dans `supabase-config.js`. Les utilisateurs déjà inscrits pourront toujours se connecter.
+- Gardez la confirmation d'adresse e-mail activée. Configurez l'URL de redirection de la page `compte.html` dans les réglages Authentication avant les tests.
 
 ## 6. Tester le partage avant d'utiliser de vrais fichiers
 
