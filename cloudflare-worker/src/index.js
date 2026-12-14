@@ -6,7 +6,7 @@ const MAX_PARTS = 10000;
 class HttpError extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 function reply(body, status, origin) {
   return new Response(JSON.stringify(body), { status, headers: {
-    "content-type": "application/json; charset=utf-8", "access-control-allow-origin": origin,
+    "content-type": "application/json; charset=utf-8", "x-content-type-options": "nosniff", "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
     "access-control-allow-headers": "authorization,content-type,x-motamii-key,x-motamii-item",
     "access-control-expose-headers": "etag,content-length", "vary": "Origin", "cache-control": "no-store"
@@ -57,6 +57,36 @@ function assertMultipart(uploadId, partNumber) {
   if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > MAX_PARTS) {
     throw new HttpError("Numéro de partie invalide.");
   }
+}
+
+async function readLimitedBody(request, maxBytes) {
+  if (!request.body) throw new HttpError("Partie absente.");
+  const declared = request.headers.get("content-length");
+  if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > maxBytes)) {
+    throw new HttpError("Taille de partie invalide : maximum 8 Mio par envoi.");
+  }
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new HttpError("Taille de partie invalide : maximum 8 Mio par envoi.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (!total) throw new HttpError("Partie vide.");
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.byteLength; }
+  return result.buffer;
 }
 
 function cleanFilename(value) {
@@ -249,9 +279,7 @@ export default {
         if (request.method === "PUT" && action === "part") {
           const partNumber = Number(url.searchParams.get("partNumber"));
           assertMultipart(uploadId, partNumber);
-          if (!request.body) throw new HttpError("Partie absente.");
-          const bytes = await request.arrayBuffer();
-          if (!bytes.byteLength || bytes.byteLength > PART_SIZE) throw new HttpError("Taille de partie invalide : maximum 8 Mio par envoi.");
+          const bytes = await readLimitedBody(request, PART_SIZE);
           const upload = env.MOTAMII_BUCKET.resumeMultipartUpload(key, uploadId);
           const result = await upload.uploadPart(partNumber, bytes);
           return reply(result, 200, origin);
