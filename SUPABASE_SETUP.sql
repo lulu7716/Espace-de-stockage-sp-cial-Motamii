@@ -32,6 +32,11 @@ create index if not exists motamii_items_trash_idx
   on public.motamii_items (user_id, deleted_at)
   where deleted_at is not null;
 
+-- Accélère l'affichage des bibliothèques filtrées par espace, catégorie et dossier.
+create index if not exists motamii_items_library_browse_idx
+  on public.motamii_items (user_id, area, category, folder, created_at desc)
+  where deleted_at is null;
+
 alter table public.motamii_items enable row level security;
 
 drop policy if exists "Users can read their own Motamii items" on public.motamii_items;
