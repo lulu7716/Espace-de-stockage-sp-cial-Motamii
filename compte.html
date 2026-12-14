@@ -38,10 +38,6 @@
       <label for="publicKey">Clé publique publishable / anon</label>
       <input id="publicKey" type="password" placeholder="sb_publishable_… ou clé anon" autocomplete="off">
       <button class="secondary" id="saveConfig" type="button" style="width:100%;margin-top:12px">Enregistrer la configuration sur cet appareil</button>
-      <label for="workerUrl">Adresse du Worker Cloudflare (facultatif, à configurer plus tard)</label>
-      <input id="workerUrl" type="url" placeholder="https://motamii-storage.example.workers.dev" autocomplete="url">
-      <button class="secondary" id="saveWorker" type="button" style="width:100%;margin-top:8px">Enregistrer le Worker R2</button>
-      <p class="hint">Laisse ce champ vide tant que le Worker n’est pas déployé. Sans adresse Worker, Motamii continue d’utiliser le stockage Supabase existant.</p>
     </details>
   </div>
   <div class="warning">La création de compte peut nécessiter une confirmation par e-mail. Configure Supabase avec un parent. Les fichiers cloud sont protégés par RLS et le bucket privé ; le stockage local reste distinct.</div>
@@ -52,11 +48,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const $=id=>document.getElementById(id);
 let mode="login",client=null;
 const cfgKey="motamii-supabase-public-config";
-const workerKey="motamii-cloudflare-worker-url";
 function message(text){$("status").textContent=text}
 function config(){try{return JSON.parse(localStorage.getItem(cfgKey)||"{}")}catch{return {}}}
 function isSafeConfig(url,key){ try { const u=new URL(url); if(u.protocol!=='https:' || !u.hostname.endsWith('.supabase.co') || u.username || u.password || u.port) return false; } catch { return false; } if(!key || key.startsWith('sb_secret_')) return false; try { const p=key.split('.')[1]; if(p){ const v=JSON.parse(atob(p.replace(/-/g,'+').replace(/_/g,'/'))); if(v.role==='service_role') return false; } } catch {} return true; }
-function isSafeWorkerUrl(value){try{const u=new URL(value);return u.protocol==="https:"&&u.hostname.endsWith(".workers.dev")&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname==="/";}catch{return false;}}
 function connect(){
  const c=config();
  if(!c.url||!c.key){client=null;message("Supabase non configuré. Ouvre Configuration plus bas.");return false}
@@ -67,13 +61,6 @@ function connect(){
 function setMode(next){mode=next;$("loginTab").setAttribute("aria-pressed",String(mode==="login"));$("signupTab").setAttribute("aria-pressed",String(mode==="signup"));$("submitBtn").textContent=mode==="login"?"Se connecter":"Créer mon compte";$("password").autocomplete=mode==="login"?"current-password":"new-password";message(mode==="login"?"Connexion à ton compte Motamii.":"Création de compte : une confirmation par e-mail peut être demandée.")}
 $("loginTab").onclick=()=>setMode("login");
 $("signupTab").onclick=()=>setMode("signup");
-$("saveWorker").onclick=()=>{
- const value=$("workerUrl").value.trim();
- if(!value){localStorage.removeItem(workerKey);message("Adresse Worker supprimée. Les nouveaux fichiers utiliseront Supabase.");return;}
- if(!isSafeWorkerUrl(value)){message("Adresse Worker refusée : utilise une adresse HTTPS complète, sans chemin ni paramètre.");return;}
- localStorage.setItem(workerKey,(value.endsWith("/") ? value.slice(0,-1) : value));
- message("Adresse du Worker enregistrée sur cet appareil. Le stockage R2 sera utilisé pour les prochains fichiers.");
-};
 $("saveConfig").onclick=()=>{
  const url=$("projectUrl").value.trim(),key=$("publicKey").value.trim();
  if(!isSafeConfig(url,key)){message("Configuration refusée : utilise une URL Supabase et une clé publique publishable/anon.");return}
@@ -101,7 +88,7 @@ $("authForm").onsubmit=async e=>{
  }catch(err){message(err.message||"Une erreur est survenue. Vérifie la configuration et réessaie.")}
  finally{$("submitBtn").disabled=false;$("password").value=""}
 };
-const c=config();if(c.url)$("projectUrl").value=c.url;const savedWorker=localStorage.getItem(workerKey)||"";if(savedWorker)$("workerUrl").value=savedWorker;connect();
+const c=config();if(c.url)$("projectUrl").value=c.url;localStorage.removeItem("motamii-cloudflare-worker-url");connect();
 $("resetBtn").onclick=async()=>{if(!client&&!connect())return;const email=$("email").value.trim();if(!email){message("Saisis ton adresse e-mail avant de demander un lien.");$("email").focus();return;}$("resetBtn").disabled=true;try{const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:new URL("./compte.html",location.href).href});if(error)throw error;message("Si cette adresse possède un compte, un e-mail de réinitialisation va être envoyé.");}catch{message("Demande impossible. Vérifie les réglages Supabase et réessaie.");}finally{$("resetBtn").disabled=false;}};
 $("logoutBtn").onclick=async()=>{if(!client)return;$("logoutBtn").disabled=true;try{const {error}=await client.auth.signOut();if(error)throw error;message("Déconnexion effectuée sur cet appareil.");$("logoutBtn").hidden=true;}catch{message("Déconnexion impossible pour le moment.");}finally{$("logoutBtn").disabled=false;}};
 if(client){refreshSession();client.auth.onAuthStateChange((_event,session)=>{if(session&&session.user){message("Connecté : "+session.user.email);$("logoutBtn").hidden=false;}else{$("logoutBtn").hidden=true;}});}
