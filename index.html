@@ -286,7 +286,7 @@ $("cloudBackupZip").addEventListener("click",async()=>{
       format:"motamii-full-backup-v1",
       exported_at:new Date().toISOString(),
       account_id:currentUserId,
-      files:files.map(item=>({id:item.id,name:item.name,folder:item.folder,area:item.area,category:item.category,mime_type:item.mime_type,size_bytes:item.size_bytes,created_at:item.created_at})),
+      files:[],
       notes:notes.map(item=>({id:item.id,name:item.name,folder:item.folder,area:item.area,category:item.category,note_content:item.note_content,created_at:item.created_at,updated_at:item.updated_at})),
       download_failures:[]
     };
@@ -300,6 +300,8 @@ $("cloudBackupZip").addEventListener("click",async()=>{
       $("cloudBackupStatus").textContent="Téléchargement de "+(++done)+"/"+files.length+" : "+item.name;
       try{
         const blob=await downloadCloudFile(item);
+        if(!(blob instanceof Blob)||blob.size!==Number(item.size_bytes))throw new Error("La taille téléchargée ne correspond pas à la taille enregistrée ; fichier ignoré pour protéger la sauvegarde.");
+        manifest.files.push({id:item.id,name:item.name,folder:item.folder,area:item.area,category:item.category,mime_type:item.mime_type,size_bytes:blob.size,created_at:item.created_at});
         const originalName=safePart(item.name);
         const dot=originalName.lastIndexOf(".");
         const archiveName=dot>0?originalName.slice(0,dot)+"-"+item.id+originalName.slice(dot):originalName+"-"+item.id;
