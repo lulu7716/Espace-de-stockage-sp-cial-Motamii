@@ -242,24 +242,31 @@ export async function permanentlyDeleteCloudItem(item) {
   if (!item || !item.id || item.user_id !== user.id || !item.deleted_at) {
     throw new Error("Suppression définitive refusée : place d'abord l'élément dans la corbeille.");
   }
-  const { data: removedRows, error: rowError } = await api.from("motamii_items")
-    .delete().eq("id", item.id).eq("user_id", user.id)
-    .not("deleted_at", "is", null)
-    .select("id,user_id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,note_content,created_at,updated_at,deleted_at");
-  if (rowError) throw rowError;
-  if (!removedRows || removedRows.length !== 1) {
-    throw new Error("Aucun élément supprimé. Actualise la corbeille puis réessaie.");
-  }
-  if (item.kind === "file" && item.storage_path) {
-    const { error: storageError } = await api.storage.from(BUCKET).remove([item.storage_path]);
+
+  // Relit la fiche côté serveur : ne se fie pas aux données potentiellement anciennes de l'écran.
+  const { data: current, error: readError } = await api.from("motamii_items")
+    .select("id,user_id,kind,storage_path,deleted_at")
+    .eq("id", item.id).eq("user_id", user.id)
+    .not("deleted_at", "is", null).single();
+  if (readError) throw readError;
+
+  // Supprime d'abord le binaire. Si le stockage refuse, la fiche et ses partages restent intacts.
+  if (current.kind === "file" && current.storage_path) {
+    const { error: storageError } = await api.storage.from(BUCKET).remove([current.storage_path]);
     if (storageError) {
-      const { error: restoreError } = await api.from("motamii_items").insert(removedRows[0]);
-      if (restoreError) {
-        throw new Error("Le fichier est toujours dans le stockage, mais sa fiche n'a pas pu être restaurée. Demande de l'aide à l'adulte responsable. Détail : " + restoreError.message);
-      }
-      throw new Error("Le fichier n'a pas été supprimé du stockage. Sa fiche a été restaurée dans la corbeille ; réessaie plus tard. Détail : " + storageError.message);
+      throw new Error("Le fichier est toujours dans la corbeille : le stockage n'a pas confirmé sa suppression. Réessaie plus tard. Détail : " + storageError.message);
     }
   }
+
+  // La ligne n'est supprimée qu'après le succès du stockage, pour éviter de perdre les partages
+  // si la suppression du fichier échoue.
+  const { data, error } = await api.from("motamii_items")
+    .delete().eq("id", current.id).eq("user_id", user.id)
+    .not("deleted_at", "is", null).select("id").single();
+  if (error) {
+    throw new Error("Le fichier a été retiré du stockage, mais sa fiche est encore dans la corbeille. Actualise puis relance la suppression définitive. Détail : " + error.message);
+  }
+  if (!data) throw new Error("La fiche n'a pas été supprimée. Actualise la corbeille puis réessaie.");
 }
 
 export async function getMyShareCode() {
