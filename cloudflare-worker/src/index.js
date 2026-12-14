@@ -129,10 +129,11 @@ export default {
           if (!Array.isArray(body.parts) || !body.parts.length || body.parts.length > MAX_PARTS) {
             throw new HttpError("Liste de parties invalide.");
           }
-          const parts = body.parts.map(p => ({ partNumber: Number(p.partNumber), etag: String(p.etag || ""), size: Number(p.size) }));
-          if (parts.some((p, i) => !Number.isInteger(p.partNumber) || p.partNumber !== i + 1 || !p.etag || p.etag.length > 200 || !Number.isInteger(p.size) || p.size < 1 || p.size > PART_SIZE || (i < body.parts.length - 1 && p.size < 5 * 1024 * 1024))) {
+          const submitted = body.parts;
+          if (submitted.some((p, i) => !Number.isInteger(Number(p.partNumber)) || Number(p.partNumber) !== i + 1 || typeof p.etag !== "string" || !p.etag || p.etag.length > 200 || !Number.isInteger(Number(p.size)) || Number(p.size) < 1 || Number(p.size) > PART_SIZE || (i < submitted.length - 1 && Number(p.size) < 5 * 1024 * 1024))) {
             throw new HttpError("Les parties doivent être complètes et respecter la taille minimale R2 de 5 Mio, sauf la dernière.");
           }
+          const parts = submitted.map(p => ({ partNumber: Number(p.partNumber), etag: p.etag }));
           const object = await upload.complete(parts);
           return reply({ ok: true, key, etag: object.httpEtag }, 200, origin);
         }
