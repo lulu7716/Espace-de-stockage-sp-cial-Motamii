@@ -235,7 +235,7 @@ export default {
         assertUploadKey(key, auth);
         if (!request.body) throw new HttpError("Fichier absent.");
         const declaredSize = request.headers.get("content-length");
-        if (declaredSize !== null && (!/^\\d+$/.test(declaredSize) || Number(declaredSize) > 6 * 1024 * 1024)) {
+        if (declaredSize !== null && (!/^\d+$/.test(declaredSize) || Number(declaredSize) > 6 * 1024 * 1024)) {
           throw new HttpError("Fichier trop volumineux pour un envoi simple. Utilise le transfert fractionné.", 413);
         }
         const object = await env.MOTAMII_BUCKET.put(key, limitStream(request.body, 6 * 1024 * 1024), {
