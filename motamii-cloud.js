@@ -259,7 +259,8 @@ export async function addCloudFile({ file, name, folder, area = "games", categor
   const safeFolder = safeFileName(folder || "General").slice(0, 40) || "General";
   const path = [user.id, area === "ideas" ? "ideas" : "games", safeCategory(category), safeFolder, crypto.randomUUID() + "-" + safeFileName(name || file.name)].join("/");
   const api = getCloudClient();
-  const storedPath = await uploadCloudObject(api, file, path, onProgress, name || file.name);
+  const useR2 = Boolean(getWorkerUrl());
+  const storedPath = useR2 ? (await uploadR2Object(file, path, onProgress), path) : await uploadCloudObject(api, file, path, onProgress, name || file.name);
   const row = {
     user_id: user.id,
     kind: "file",
@@ -269,13 +270,14 @@ export async function addCloudFile({ file, name, folder, area = "games", categor
     folder: String(folder || "Général").slice(0, 40),
     mime_type: file.type || "application/octet-stream",
     size_bytes: file.size,
-    storage_path: storedPath
+    storage_path: storedPath,
+    storage_provider: useR2 ? "r2" : "supabase"
   };
   const { data, error } = await api.from("motamii_items")
     .insert(row)
     .select("id,kind,area,category,name,folder,mime_type,size_bytes,storage_path,created_at,updated_at").single();
   if (error) {
-    const cleanup = await api.storage.from(BUCKET).remove([storedPath]);
+    const cleanup = useR2 ? await deleteR2Orphan(storedPath).then(() => ({ error: null })).catch(cleanupError => ({ error: cleanupError })) : await api.storage.from(BUCKET).remove([storedPath]);
     if (cleanup.error) {
       throw new Error("La fiche du fichier n'a pas pu être enregistrée. Le fichier envoyé peut rester temporairement dans le stockage ; conserve le nom et contacte l'adulte responsable avant de réessayer. Détail : " + error.message);
     }
