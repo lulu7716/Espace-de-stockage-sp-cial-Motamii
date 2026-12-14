@@ -83,4 +83,4 @@ Pour rester dans une configuration sans paiement, l'interface bloque tout fichie
 - Le propriétaire peut retirer un partage.
 - Le bucket doit rester privé et les politiques RLS doivent rester actives.
 - Le stockage cloud a des quotas et des limites de taille ; il n'est pas illimité.
-- La création et la configuration du projet Supabase ne publient pas le site Motamii. La publication sur GitHub Pages est une étape séparée qui nécessite une autorisation explicite.
+- La création et la configuration du projet Supabase ne publient pas le site Motamii. La publication sur Cloudflare Pages est une étape séparée qui nécessite une autorisation explicite. Utilise uniquement l'offre gratuite, n'ajoute aucun moyen de paiement et demande l'aide d'un parent pour la configuration.
