@@ -277,7 +277,7 @@ $("cloudBackupZip").addEventListener("click",async()=>{
       $("cloudBackupStatus").textContent="Téléchargement de "+(++done)+"/"+files.length+" : "+item.name;
       try{
         const blob=await downloadCloudFile(item);
-        const path="Fichiers/"+safePart(item.area)+"/"+safePart(item.folder)+"/"+safePart(item.name)+"-"+item.id;
+        const originalName=safePart(item.name);\n        const dot=originalName.lastIndexOf(".");\n        const archiveName=dot>0?originalName.slice(0,dot)+"-"+item.id+originalName.slice(dot):originalName+"-"+item.id;\n        const path="Fichiers/"+safePart(item.area)+"/"+safePart(item.folder)+"/"+archiveName;
         zip.file(path,blob);
       }catch(error){
         manifest.download_failures.push({id:item.id,name:item.name,error:error.message});
