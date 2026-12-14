@@ -694,7 +694,7 @@ $("drawingEraserBtn").addEventListener("click",()=>{drawingMode="eraser";$("draw
 $("drawingPenBtn").addEventListener("click",()=>{drawingMode="pen";$("drawingStatus").textContent="Crayon activé.";});
 $("drawingUndoBtn").addEventListener("click",()=>{if(drawingUndo.length<2)return;const current=drawingUndo.pop();drawingRedo.push(current);drawingCtx.putImageData(drawingUndo[drawingUndo.length-1],0,0);});
 $("drawingRedoBtn").addEventListener("click",()=>{if(!drawingRedo.length)return;const state=drawingRedo.pop();drawingUndo.push(state);drawingCtx.putImageData(state,0,0);});
-$("drawingClearBtn").addEventListener("click",()=>{drawingSnapshot();drawingBlank();$("drawingStatus").textContent="La feuille est blanche.";});
+$("drawingClearBtn").addEventListener("click",()=>{drawingSnapshot();drawingCtx.fillStyle="#ffffff";drawingCtx.fillRect(0,0,drawingCanvas.width,drawingCanvas.height);$("drawingStatus").textContent="La feuille est blanche. Tu peux annuler pour retrouver ton dessin.";});
 $("drawingSaveBtn").addEventListener("click",async()=>{
  const title=$("drawingTitle").value.trim();if(!title){$("drawingStatus").textContent="Donne un nom à ton dessin avant de l’enregistrer."; $("drawingTitle").focus();return;}
  const button=$("drawingSaveBtn");button.disabled=true;$("drawingStatus").textContent="Préparation de l’image…";
