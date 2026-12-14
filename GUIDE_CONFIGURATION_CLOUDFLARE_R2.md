@@ -1,6 +1,6 @@
-# Configuration du stockage R2 de Motamii
+# Documentation technique R2 de Motamii — fonctionnalité désactivée
 
-> À effectuer avec un parent ou un adulte de confiance. Ne partage jamais un mot de passe, un jeton ou une clé secrète dans une conversation ou dans GitHub.
+> **Ne suis pas ce guide pour la configuration actuelle.** R2 est désactivé dans l'application afin de respecter l'objectif zéro paiement. Les dépassements du quota R2 peuvent être facturés. Ne crée pas de bucket, ne déploie pas ce Worker et n'ajoute aucun moyen de paiement pour Motamii. Cette page est conservée comme note technique uniquement.
 
 ## Architecture
 
@@ -39,7 +39,7 @@ Conserve le projet Supabase, ses tables, les politiques RLS et les fonctions de 
 
 ## 4. Limites et précautions
 
-- Le stockage R2 gratuit est soumis aux quotas et aux conditions Cloudflare ; il n'est pas illimité ni garanti gratuit pour toujours.
+- Le quota R2 gratuit est soumis aux conditions Cloudflare ; au-delà, des frais peuvent s'appliquer. C'est la raison pour laquelle R2 est désactivé dans la version sans paiement.
 - Le Worker utilise des blocs de 8 Mio. R2 impose au moins 5 Mio pour chaque partie multipart sauf la dernière.
 - Les envois simples sont limités à 6 Mio ; les envois plus gros passent par des blocs multipart plafonnés à 8 Mio chacun. Le Worker limite aussi la taille des données JSON de finalisation.
 - Cloudflare Free limite chaque requête entrante vers un Worker à 100 Mo : les blocs séparés évitent de dépasser cette limite pour un fichier complet, mais chaque bloc reste soumis à la limite de requête.
@@ -51,4 +51,4 @@ Conserve le projet Supabase, ses tables, les politiques RLS et les fonctions de 
 
 ## État actuel
 
-Le Worker et sa configuration sont présents dans le dépôt, avec des routes multipart et une vérification d'accès via Supabase. Le raccordement de l’interface aux routes du Worker est présent : les nouveaux fichiers utilisent R2 lorsque l’adresse du Worker est enregistrée, et les anciens fichiers marqués `supabase` restent lus depuis Supabase. Les téléchargements ordinaires passent par des liens HMAC signés de courte durée. Le déploiement Cloudflare, les secrets, l’exécution du SQL à jour et les tests réels restent à faire. Ne considère pas le stockage R2 comme actif tant que ces étapes ne sont pas terminées.
+Le Worker et sa configuration restent dans le dépôt, mais l'interface et `motamii-cloud.js` verrouillent R2 avec `R2_ENABLED = false`. Toute adresse Worker précédemment enregistrée est supprimée du stockage local de l'appareil. La version actuelle utilise Supabase Storage uniquement. Ne déploie pas le Worker et ne configure pas R2 tant que l'objectif est de ne rien payer.
