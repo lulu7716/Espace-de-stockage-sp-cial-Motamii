@@ -131,3 +131,7 @@ Le propriétaire voit ses partages envoyés et peut utiliser **Retirer l'accès*
 Pour activer cette fonction, exécute à nouveau l'intégralité de `SUPABASE_SETUP.sql` dans le SQL Editor Supabase. Le script utilise des créations conditionnelles et remplace les politiques/fonctions concernées. Les deux personnes doivent disposer de leur propre compte Motamii et avoir configuré le même projet Supabase sur leur appareil. Ne partage ton code qu'avec une personne de confiance : il sert à identifier ton compte pour les invitations.
 
 **À vérifier avant usage réel :** créer deux comptes de test, copier le code du destinataire, partager un fichier et une note, vérifier que le second compte ne peut que les lire/télécharger, puis retirer l'accès et confirmer que le téléchargement échoue. Ces tests n'ont pas encore été exécutés sur un projet Supabase réel.
+
+## Sauvegardes et récupération
+
+Dans l'espace cloud, le bouton **Exporter mes notes et mon inventaire** télécharge un fichier JSON contenant les notes personnelles et la liste descriptive des fichiers. Ce manifeste ne contient pas les fichiers eux-mêmes. Pour une vraie copie des contenus, télécharge chaque fichier depuis Motamii et conserve les copies sur un autre appareil ou support. Vérifie que les copies s'ouvrent. Les fichiers partagés reçus ne sont pas inclus dans l'export personnel. Les téléchargements cloud comparent maintenant la taille reçue à la taille enregistrée. Les petits envois réessaient jusqu'à trois fois en cas d'erreur ; les gros envois conservent leur mécanisme de reprise TUS.
