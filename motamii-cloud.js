@@ -271,7 +271,7 @@ export async function addCloudNote({ name, folder, text, area = "ideas", categor
     category: safeCategory(category),
     name: String(name).slice(0, 180),
     folder: String(folder || "Général").slice(0, 40),
-    note_content: String(text).slice(0, 5000)
+    note_content: String(text).slice(0, 50000)
   };
   const { data, error } = await getCloudClient()
     .from("motamii_items").insert(row)
