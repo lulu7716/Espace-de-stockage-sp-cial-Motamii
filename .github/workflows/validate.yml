@@ -29,6 +29,9 @@ jobs:
       - name: Vérifier les scripts intégrés aux pages HTML
         run: python3 scripts/check-inline-js.py
 
+      - name: Tester les garde-fous du cloud
+        run: python3 scripts/check-cloud-safety.py
+
       - name: Installer l'analyseur PostgreSQL
         run: python3 -m pip install --disable-pip-version-check pglast
       - name: Vérifier le SQL Supabase
