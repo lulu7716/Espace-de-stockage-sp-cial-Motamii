@@ -52,9 +52,55 @@ function assertMultipart(uploadId, partNumber) {
     throw new HttpError("Paramètres d'envoi fractionné invalides.");
   }
 }
+
+function encodeBase64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+}
+function decodeBase64Url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, char => char.charCodeAt(0));
+}
+async function downloadSigningKey(secret, usages) {
+  return crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, usages);
+}
+async function createDownloadToken(payload, secret) {
+  const encoded = encodeBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
+  const key = await downloadSigningKey(secret, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(encoded));
+  return encoded + "." + encodeBase64Url(new Uint8Array(signature));
+}
+async function verifyDownloadToken(token, secret) {
+  if (typeof token !== "string" || token.length > 3000) throw new HttpError("Lien de téléchargement invalide.", 403);
+  const pieces = token.split(".");
+  if (pieces.length !== 2) throw new HttpError("Lien de téléchargement invalide.", 403);
+  let payload;
+  let signature;
+  try {
+    payload = JSON.parse(new TextDecoder().decode(decodeBase64Url(pieces[0])));
+    signature = decodeBase64Url(pieces[1]);
+  } catch {
+    throw new HttpError("Lien de téléchargement invalide.", 403);
+  }
+  const key = await downloadSigningKey(secret, ["verify"]);
+  const valid = await crypto.subtle.verify("HMAC", key, signature, new TextEncoder().encode(pieces[0]));
+  const now = Math.floor(Date.now() / 1000);
+  if (!valid || !payload || !Number.isInteger(payload.exp) || payload.exp < now || payload.exp > now + 180 ||
+      typeof payload.ownerId !== "string" || typeof payload.key !== "string" || !validKey(payload.key, payload.ownerId)) {
+    throw new HttpError("Lien expiré ou invalide. Relance le téléchargement depuis Motamii.", 403);
+  }
+  return payload;
+}
+
 export default {
   async fetch(request, env) {
-    const origin = corsOrigin(request, env);
+    const requestUrl = new URL(request.url);
+    const origin = corsOrigin(request, env) || (
+      request.method === "GET" && requestUrl.pathname === "/download" && !request.headers.get("Origin")
+        ? env.ALLOWED_ORIGIN : null
+    );
     if (!origin) return new Response("Origine refusée ou ALLOWED_ORIGIN non configurée.", { status: 403 });
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: {
       "access-control-allow-origin": origin, "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
@@ -62,11 +108,43 @@ export default {
       "access-control-max-age": "86400", vary: "Origin"
     }});
     try {
-      if (!env.MOTAMII_BUCKET || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.ALLOWED_ORIGIN) {
+      if (!env.MOTAMII_BUCKET || !env.SUPABASE_URL || !env.SUPABASE_ANON_KEY || !env.ALLOWED_ORIGIN || !env.DOWNLOAD_SIGNING_SECRET || env.DOWNLOAD_SIGNING_SECRET.length < 32) {
         throw new HttpError("Configuration Worker incomplète.", 503);
       }
+      const url = requestUrl;
+      if (url.pathname === "/download" && request.method === "GET") {
+        const payload = await verifyDownloadToken(url.searchParams.get("token"), env.DOWNLOAD_SIGNING_SECRET);
+        const object = await env.MOTAMII_BUCKET.get(payload.key);
+        if (!object) throw new HttpError("Fichier absent du stockage.", 404);
+        const headers = new Headers();
+        object.writeHttpMetadata(headers);
+        headers.set("etag", object.httpEtag);
+        headers.set("cache-control", "private, no-store");
+        const filename = String(payload.filename || "fichier").replace(/[\\r\\n"\\\\]/g, "_").slice(0, 120) || "fichier";
+        const disposition = payload.inline ? "inline" : "attachment";
+        headers.set("content-disposition", disposition + '; filename="' + filename + '"; filename*=UTF-8\'\'' + encodeURIComponent(filename));
+        headers.set("access-control-allow-origin", origin);
+        headers.set("vary", "Origin");
+        return new Response(object.body, { headers });
+      }
       const auth = await authenticate(request, env);
-      const url = new URL(request.url);
+      if (url.pathname === "/download-token" && request.method === "GET") {
+        const item = await readItem(url.searchParams.get("item"), auth, env);
+        if (!item || item.kind !== "file" || item.storage_provider !== "r2" || item.deleted_at ||
+            !validKey(item.storage_path, item.user_id)) {
+          throw new HttpError("Fichier indisponible ou accès refusé.", 404);
+        }
+        const payload = {
+          ownerId: item.user_id,
+          itemId: item.id,
+          key: item.storage_path,
+          filename: String(item.name || "fichier").replace(/[\\r\\n"\\\\]/g, "_").slice(0, 120),
+          inline: url.searchParams.get("inline") === "1",
+          exp: Math.floor(Date.now() / 1000) + 120
+        };
+        const token = await createDownloadToken(payload, env.DOWNLOAD_SIGNING_SECRET);
+        return reply({ url: new URL("/download?token=" + encodeURIComponent(token), request.url).toString(), expiresIn: 120 }, 200, origin);
+      }
       if (url.pathname === "/objects" && request.method === "POST") {
         const key = request.headers.get("x-motamii-key") || "";
         assertUploadKey(key, auth);
