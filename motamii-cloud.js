@@ -260,7 +260,18 @@ export async function addCloudFile({ file, name, folder, area = "games", categor
   const path = [user.id, area === "ideas" ? "ideas" : "games", safeCategory(category), safeFolder, crypto.randomUUID() + "-" + safeFileName(name || file.name)].join("/");
   const api = getCloudClient();
   const useR2 = Boolean(getWorkerUrl());
-  const storedPath = useR2 ? (await uploadR2Object(file, path, onProgress), path) : await uploadCloudObject(api, file, path, onProgress, name || file.name);
+  let storedPath;
+  if (useR2) {
+    try {
+      await uploadR2Object(file, path, onProgress);
+      storedPath = path;
+    } catch (error) {
+      try { await deleteR2Orphan(path); } catch {}
+      throw error;
+    }
+  } else {
+    storedPath = await uploadCloudObject(api, file, path, onProgress, name || file.name);
+  }
   const row = {
     user_id: user.id,
     kind: "file",
