@@ -126,7 +126,7 @@ try{
 
 
 <script type="module">
-import { listCloudItems, addCloudNote, addCloudFile, downloadCloudFile, updateCloudItem, deleteCloudItem } from "./motamii-cloud.js";
+import { listCloudItems, addCloudNote, addCloudFile, downloadCloudFile, updateCloudItem, deleteCloudItem, getCloudUser, getMyShareCode, shareCloudItem, listIncomingShares, listOutgoingShares, revokeCloudShare } from "./motamii-cloud.js";
 const $ = id => document.getElementById(id);
 const message = $("cloudMessage");
 const ideasList = $("cloudIdeas");
@@ -148,6 +148,7 @@ function isPreviewable(item) {
 }
 let cloudPreviewUrl=null;
 let allCloudItems=[];
+let currentUserId=null;
 function closeCloudPreview() {
   if(cloudPreviewUrl) URL.revokeObjectURL(cloudPreviewUrl);
   cloudPreviewUrl=null;
@@ -178,12 +179,12 @@ function categoryLabel(value) {
   const labels={game:"Jeu complet",scratch:"Projet Scratch",image:"Images",audio:"Sons",video:"Vidéos",texture:"Textures",document:"Documents",archive:"Archives ZIP",other:"Autres"};
   return labels[value]||"Autres";
 }
-function cardFor(item) {
+function cardFor(item, options={}) {
   const card=document.createElement("article"); card.className="stat"; card.style.padding="14px";
   const title=document.createElement("strong"); title.textContent=item.name || "Sans titre"; card.append(title);
   const meta=document.createElement("p"); meta.style.color="var(--muted)"; meta.style.fontSize="12px";
   const date=item.created_at?new Date(item.created_at).toLocaleDateString("fr-FR"):"";
-  meta.textContent=categoryLabel(item.category)+" · "+(item.folder||"Général")+" · "+(item.kind==="file"?"Fichier · "+formatBytes(item.size_bytes||0):"Note")+(date?" · "+date:""); card.append(meta);
+  meta.textContent=categoryLabel(item.category)+" · "+(item.folder||"Général")+" · "+(item.kind==="file"?"Fichier · "+formatBytes(item.size_bytes||0):"Note")+(options.readOnly?" · Partagé avec toi":"")+(date?" · "+date:""); card.append(meta);
   if(item.kind==="note"){const body=document.createElement("p");body.style.whiteSpace="pre-wrap";body.textContent=item.note_content||"";card.append(body);}
   const actions=document.createElement("div"); actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px";
   if(item.kind==="file") {
@@ -193,37 +194,57 @@ function cardFor(item) {
       catch(e){say("Téléchargement impossible : "+e.message);}
     }));
   }
-  actions.append(makeButton("Modifier",async()=>{
-    const name=prompt("Nouveau nom :",item.name||"");if(name===null||!name.trim())return;
-    const folder=prompt("Dossier :",item.folder||"Général");if(folder===null)return;
-    try{await updateCloudItem(item.id,{name:name.trim(),folder:folder.trim()||"Général"});await refresh();}
-    catch(e){say("Modification impossible : "+e.message);}
-  }));
-  actions.append(makeButton("Supprimer",async()=>{
-    if(!confirm("Supprimer définitivement « "+(item.name||"cet élément")+" » du cloud ?"))return;
-    try{await deleteCloudItem(item);await refresh();}
-    catch(e){say("Suppression impossible : "+e.message);}
-  }));
+  if(!options.readOnly){
+    actions.append(makeButton("Partager",async()=>{
+      const code=prompt("Entre le code Motamii de la personne avec qui partager « "+(item.name||"cet élément")+" » :");
+      if(code===null||!code.trim())return;
+      try{await shareCloudItem(item.id,code);say("Partage privé activé pour cet élément.");await refresh();}
+      catch(e){say("Partage impossible : "+e.message);}
+    }));
+    actions.append(makeButton("Modifier",async()=>{
+      const name=prompt("Nouveau nom :",item.name||"");if(name===null||!name.trim())return;
+      const folder=prompt("Dossier :",item.folder||"Général");if(folder===null)return;
+      try{await updateCloudItem(item.id,{name:name.trim(),folder:folder.trim()||"Général"});await refresh();}
+      catch(e){say("Modification impossible : "+e.message);}
+    }));
+    actions.append(makeButton("Supprimer",async()=>{
+      if(!confirm("Supprimer définitivement « "+(item.name||"cet élément")+" » du cloud ?"))return;
+      try{await deleteCloudItem(item);await refresh();}
+      catch(e){say("Suppression impossible : "+e.message);}
+    }));
+  }
   card.append(actions);return card;
 }
 function renderCloudItems(){
   const q=$("cloudSearch").value.trim().toLocaleLowerCase("fr"), cat=$("cloudCategoryFilter").value, sort=$("cloudSort").value;
-  let items=allCloudItems.filter(x=>{const hay=[x.name,x.folder,x.category,x.note_content].join(" ").toLocaleLowerCase("fr");return (!q||hay.includes(q))&&(!cat||x.category===cat);});
+  let items=allCloudItems.filter(x=>x.user_id===currentUserId).filter(x=>{const hay=[x.name,x.folder,x.category,x.note_content].join(" ").toLocaleLowerCase("fr");return (!q||hay.includes(q))&&(!cat||x.category===cat);});
   items.sort((a,b)=>{if(sort==="az")return (a.name||"").localeCompare(b.name||"","fr");if(sort==="za")return (b.name||"").localeCompare(a.name||"","fr");if(sort==="largest")return (b.size_bytes||0)-(a.size_bytes||0);const d=new Date(a.created_at||0)-new Date(b.created_at||0);return sort==="oldest"?d:-d;});
-  ideasList.replaceChildren();gamesList.replaceChildren();items.forEach(x=>(x.area==="ideas"?ideasList:gamesList).append(cardFor(x)));$("cloudFilterCount").textContent=items.length+" élément(s) affiché(s) sur "+allCloudItems.length;
+  ideasList.replaceChildren();gamesList.replaceChildren();items.forEach(x=>(x.area==="ideas"?ideasList:gamesList).append(cardFor(x)));$("cloudFilterCount").textContent=items.length+" élément(s) affiché(s) sur "+allCloudItems.filter(x=>x.user_id===currentUserId).length;
 }
 async function refresh(){
   $("cloudRefresh").disabled=true;say("Chargement de ton espace cloud…");
-  try{allCloudItems=await listCloudItems();renderCloudItems();
-    const ideas=allCloudItems.filter(x=>x.area==="ideas"), games=allCloudItems.filter(x=>x.area!=="ideas"), files=allCloudItems.filter(x=>x.kind==="file");
+  try{
+    const user=await getCloudUser();currentUserId=user.id;
+    const results=await Promise.all([listCloudItems(),listIncomingShares(),listOutgoingShares(),getMyShareCode()]);
+    allCloudItems=results[0];renderCloudItems();
+    const incoming=results[1],outgoing=results[2],own=allCloudItems.filter(x=>x.user_id===currentUserId);
+    $("myShareCode").textContent=results[3]||"Code indisponible";
+    const sharedList=$("cloudSharedItems");sharedList.replaceChildren();
+    if(!incoming.length){const empty=document.createElement("p");empty.className="meta";empty.textContent="Aucun élément partagé avec toi pour le moment.";sharedList.append(empty);}
+    incoming.forEach(item=>sharedList.append(cardFor(item,{readOnly:true})));
+    const outgoingList=$("cloudOutgoingShares");outgoingList.replaceChildren();
+    if(!outgoing.length){const empty=document.createElement("p");empty.className="meta";empty.textContent="Tu n'as encore partagé aucun élément.";outgoingList.append(empty);}
+    outgoing.forEach(share=>{const row=document.createElement("article");row.className="stat";row.style.padding="12px";const label=document.createElement("strong");label.textContent=(share.item?.name||"Élément")+" · accès accordé";row.append(label);const meta=document.createElement("p");meta.className="meta";meta.textContent="Code du destinataire : "+share.recipient_id.slice(0,8)+"…";row.append(meta);row.append(makeButton("Retirer l'accès",async()=>{if(!confirm("Retirer l'accès à cet élément ?"))return;try{await revokeCloudShare(share.id);say("Accès retiré.");await refresh();}catch(e){say("Impossible de retirer l'accès : "+e.message);}}));outgoingList.append(row);});
+    const ideas=own.filter(x=>x.area==="ideas"), games=own.filter(x=>x.area!=="ideas"), files=own.filter(x=>x.kind==="file");
     $("dashIdeas").textContent=ideas.length;$("dashGames").textContent=games.length;$("dashFiles").textContent=files.length;
     $("dashSize").textContent=formatBytes(files.reduce((sum,x)=>sum+(Number(x.size_bytes)||0),0));
-    say(allCloudItems.length+" élément(s) dans ton espace cloud.");}
+    say(own.length+" élément(s) dans ton espace · "+incoming.length+" reçu(s) en partage.");}
   catch(e){say("Cloud indisponible : "+e.message+" Vérifie ta connexion, la configuration Supabase et les règles SQL.");}
   finally{$("cloudRefresh").disabled=false;}
 }
 ["cloudSearch","cloudCategoryFilter","cloudSort"].forEach(id=>$(id).addEventListener(id==="cloudSearch"?"input":"change",renderCloudItems));
 $("cloudRefresh").addEventListener("click",refresh);
+$("copyShareCode").addEventListener("click",async()=>{const code=$("myShareCode").textContent;if(!code||code==="Chargement…"||code==="Code indisponible")return;try{await navigator.clipboard.writeText(code);say("Code Motamii copié. Partage-le uniquement avec ton ami.");}catch{say("Copie automatique indisponible. Sélectionne le code pour le copier.");}});
 function updateCloudFileSummary() {
   const files=Array.from($("cloudFile").files||[]);
   const total=files.reduce((sum,file)=>sum+file.size,0);
