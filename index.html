@@ -409,7 +409,8 @@ async function refresh(){
   $("cloudRefresh").disabled=true;say("Chargement de ton espace cloud…");
   try{
     const user=await getCloudUser();currentUserId=user.id;
-    const results=await Promise.all([listCloudItems(),listIncomingShares(),listOutgoingShares(),getMyShareCode(),listTrashItems(),listCloudFolders()]);
+    const quotaResult=getCloudStorageUsage().then(quota=>({quota,error:null}),error=>({quota:null,error}));
+    const results=await Promise.all([listCloudItems(),listIncomingShares(),listOutgoingShares(),getMyShareCode(),listTrashItems(),listCloudFolders(),quotaResult]);
     allCloudItems=results[0];allCloudFolders=results[5];if(openedCloudFolder&&!allCloudFolders.some(folder=>folder.id===openedCloudFolder.id))openedCloudFolder=null;renderCloudFolders();renderCloudItems();renderTrashItems(results[4]);$("dashTrash").textContent=results[4].length;
     const incoming=results[1],outgoing=results[2],own=allCloudItems.filter(x=>x.user_id===currentUserId);
     $("myShareCode").textContent=results[3]||"Code indisponible";
@@ -423,12 +424,13 @@ async function refresh(){
     const images=files.filter(x=>String(x.mime_type||"").toLowerCase().startsWith("image/")||x.category==="image");
     $("dashIdeas").textContent=ideas.length;$("dashGames").textContent=games.length;$("dashFiles").textContent=files.length;$("dashImages").textContent=images.length;
     $("dashSize").textContent=formatBytes(files.reduce((sum,x)=>sum+(Number(x.size_bytes)||0),0));
-    try {
-      const quota=await getCloudStorageUsage();
+    const quotaResultLoaded=results[6];
+    if(quotaResultLoaded?.quota){
+      const quota=quotaResultLoaded.quota;
       const percent=Math.min(100,Math.round(quota.used_bytes/quota.limit_bytes*100));
       $("cloudQuotaStatus").textContent="Stockage partagé Motamii : "+formatBytes(quota.used_bytes)+" utilisés sur "+formatBytes(quota.limit_bytes)+" ("+percent+" %). Place restante : "+formatBytes(quota.available_bytes)+". Les fichiers dans la corbeille occupent encore de la place jusqu'à leur suppression définitive.";
-    } catch(quotaError) {
-      $("cloudQuotaStatus").textContent="Protection du quota non vérifiée : "+quotaError.message;
+    } else {
+      $("cloudQuotaStatus").textContent="Protection du quota non vérifiée : "+(quotaResultLoaded?.error?.message||"service indisponible");
     }
     say(own.length+" élément(s) dans ton espace · "+incoming.length+" reçu(s) en partage.");}
   catch(e){say("Cloud indisponible : "+e.message+" Vérifie ta connexion, la configuration Supabase et les règles SQL.");}
