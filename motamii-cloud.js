@@ -140,10 +140,13 @@ export function getCloudClient() {
 }
 
 export async function getCloudUser() {
-  const { data, error } = await getCloudClient().auth.getUser();
+  // La session est déjà conservée localement par Supabase : évite un aller-retour
+  // réseau vers Auth pour chaque petite requête de la bibliothèque.
+  // Les droits réels restent contrôlés côté serveur par le JWT et les règles RLS.
+  const { data, error } = await getCloudClient().auth.getSession();
   if (error) throw error;
-  if (!data.user) throw new Error("Connecte-toi à ton compte Motamii.");
-  return data.user;
+  if (!data.session?.user) throw new Error("Connecte-toi à ton compte Motamii.");
+  return data.session.user;
 }
 
 function formatQuotaBytes(bytes) {
