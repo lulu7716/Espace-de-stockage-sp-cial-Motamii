@@ -26,10 +26,6 @@ function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-function safeFileName(value: string) {
-  return value.normalize("NFKC").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120) || "fichier";
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -190,6 +186,6 @@ Deno.serve(async (req: Request) => {
     return fail("Route inconnue. Consulte API_MOTAMII.md pour les routes disponibles.", 404);
   } catch (error) {
     console.error("Motamii API error:", error);
-    return fail(error instanceof Error ? error.message : "Erreur interne de l'API.", 500);
+    return fail("Erreur interne de l'API. Réessaie plus tard.", 500);
   }
 });
