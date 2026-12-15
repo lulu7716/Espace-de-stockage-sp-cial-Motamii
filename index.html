@@ -255,8 +255,7 @@ function openMoveItemDialog(item){
   actions.append(cancel,move);dialog.append(title,info,select,actions);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove(),{once:true});dialog.showModal();
 }
 function sanitizeWritingContent(html){
- const parsed=new DOMParser().parseFromString("<body>"+String(html)+"
-</body>","text/html");
+ const parsed=new DOMParser().parseFromString("<body>"+String(html)+"</body>","text/html");
  const allowed=new Set(["P","DIV","BR","STRONG","B","EM","I","U","S","UL","OL","LI","H1","H2","H3","BLOCKQUOTE","SPAN","FONT"]);
  const styleProps=["color","background-color","font-size","font-family","text-align","font-weight","font-style","text-decoration"];
  function clean(node){
