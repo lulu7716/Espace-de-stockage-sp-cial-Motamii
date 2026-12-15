@@ -1,4 +1,4 @@
-import { createSupabaseContext } from "npm:@supabase/server@1";
+import { createSupabaseContext } from "npm:@supabase/server";
 
 const BUCKET = "motamii-files";
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
