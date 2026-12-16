@@ -52,6 +52,16 @@ for fragment, label in [
     require(fragment, label)
 
 exactly_one(r"create\s+or\s+replace\s+function\s+public\.motamii_storage_usage\s*\(", "Fonction de lecture du quota")
+
+# Le compteur affiché doit mesurer le même bucket partagé que le déclencheur SQL.
+usage_start = sql.lower().find("create or replace function public.motamii_storage_usage")
+usage_end = sql.lower().find("revoke all on function public.motamii_storage_usage", usage_start)
+usage_function = sql[usage_start:usage_end] if usage_start >= 0 and usage_end > usage_start else ""
+if usage_function.count("where bucket_id = 'motamii-files'") < 2:
+    errors.append("Le compteur doit contrôler les tailles inconnues et sommer tout le bucket partagé.")
+if "storage.foldername(name)" in usage_function:
+    errors.append("Le compteur partagé ne doit pas filtrer les fichiers par compte utilisateur.")
+
 exactly_one(r"create\s+or\s+replace\s+function\s+public\.motamii_enforce_storage_cap\s*\(", "Fonction de protection du quota")
 exactly_one(r"create\s+trigger\s+motamii_storage_cap_guard\b", "Déclencheur de protection")
 
